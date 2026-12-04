@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-import pytest
 
 from app.domain.aggregated_input import AggregatedInput
 from app.domain.composition import Composition

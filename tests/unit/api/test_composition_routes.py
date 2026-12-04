@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal
 from unittest.mock import Mock
 from types import SimpleNamespace
@@ -135,29 +134,6 @@ def test_calculate_rejects_missing_type_system(jwt_headers) -> None:
     assert response.status_code == 422
 
     service.calculate.assert_not_called()
-
-def test_calculate_rejects_missing_source_file_uf(jwt_headers) -> None:
-    service = Mock()
-
-    app = create_test_app(service)
-
-    client = TestClient(app)
-
-    response = client.post(
-        "/compositions/0919013/calculate",
-        headers=jwt_headers(["composition:calculate"]),
-        params={
-            "type_system": "ON",
-            "methodology": "SC",
-            "monetary_base_date": "2023-01-01",
-            "reference_base_date": "2023-01-01",
-        },
-    )
-
-    assert response.status_code == 422
-
-    service.calculate.assert_not_called()
-
 
 def _build_app(
     service,

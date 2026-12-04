@@ -11,9 +11,6 @@ from app.services.composition_calculation_service import (
 )
 from app.services.composition_explosion import CompositionExplosion
 
-from app.schemas.composition_operation import (
-    CompositionOperationContextRequest,
-)
 from app.domain.composition_operation_context import (
     CompositionOperationContext,
 )

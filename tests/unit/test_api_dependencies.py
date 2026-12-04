@@ -57,8 +57,6 @@ def test_factory_passes_source_file_uf_to_calculation_context(
         request
     )
 
-    context = captured["context"]
-
     assert captured["context"].source_file_uf == "DF"
 
 

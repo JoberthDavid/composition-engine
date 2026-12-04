@@ -1,5 +1,4 @@
 from datetime import date
-from decimal import Decimal
 
 from app.domain.composition_operation_context import (
     CompositionOperationContext,
@@ -26,9 +25,6 @@ from app.services.labor_calculator import (
 )
 from app.services.material_calculator import (
     MaterialCalculator,
-)
-from app.services.monetary_value_resolver import (
-    MonetaryValueResolver,
 )
 from app.services.operational_cost_calculator import (
     OperationalCostCalculator,

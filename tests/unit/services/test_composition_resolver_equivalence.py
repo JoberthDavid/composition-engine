@@ -5,7 +5,6 @@ import pytest
 
 from app.domain.composition import Composition
 from app.domain.composition_input import CompositionInput
-from app.domain.composition_node import CompositionNode
 from app.domain.composition_tree import CompositionTree
 from app.services.composition_resolver import CompositionResolver
 

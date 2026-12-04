@@ -205,8 +205,6 @@ def test_load_cache_queries_only_new_codes_on_second_load() -> None:
 
     assert api_client.get_values.call_count == 6
 
-    calls = api_client.get_values.call_args_list
-
     requested_codes = {
         frozenset(call.kwargs["generic_item_in"])
         for call in api_client.get_values.call_args_list

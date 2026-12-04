@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-import pytest
 
 from app.domain.composition import Composition
 from app.domain.composition_input import CompositionInput

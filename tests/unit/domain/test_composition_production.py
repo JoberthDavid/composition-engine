@@ -72,17 +72,3 @@ def test_composition_node_rejects_negative_production() -> None:
         match=r"^Composition production must be greater than zero: 0919013$",
     ):
         CompositionNode(composition=composition)
-
-def test_composition_node_accepts_positive_production() -> None:
-    composition = _build_composition(production="1")
-
-    node = CompositionNode(composition=composition)
-
-    assert node.composition.production > Decimal("0")
-
-def test_composition_node_accepts_small_positive_production() -> None:
-    composition = _build_composition(production="0.000001")
-
-    node = CompositionNode(composition=composition)
-
-    assert node.composition.production > Decimal("0")

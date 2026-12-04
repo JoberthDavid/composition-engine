@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.domain.calculation_context import CalculationContext

@@ -1,14 +1,26 @@
 import base64
 import os
 import time
+from pathlib import Path
 
 import jwt
+from dotenv import load_dotenv
 import pytest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
 )
 
+
+# Carrega o .env antes dos valores padrão abaixo, para que os testes de
+# integração usem os endereços reais quando houver um .env. Sem .env (como
+# no CI), os testes unitários usam estes valores fictícios.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+os.environ.setdefault(
+    "MANIFOLD_API_BASE_URL",
+    "http://manifold.test",
+)
 
 os.environ.setdefault(
     "MANIFOLD_JWKS_URL",
@@ -24,6 +36,16 @@ os.environ.setdefault(
     "MANIFOLD_JWT_AUDIENCE",
     "composition-engine",
 )
+
+
+INTEGRATION_DIR = Path(__file__).parent / "integration"
+
+
+def pytest_collection_modifyitems(config, items):
+    """Marca como `integration` todo teste em tests/integration."""
+    for item in items:
+        if INTEGRATION_DIR in Path(item.fspath).parents:
+            item.add_marker(pytest.mark.integration)
 
 
 MANIFOLD_ISSUER = "manifold-api"

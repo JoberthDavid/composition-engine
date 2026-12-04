@@ -17,7 +17,6 @@ from app.api.security import (
     require_jwt,
     require_scope,
 )
-from app.config import get_settings
 
 
 MANIFOLD_ISSUER = "manifold-api"

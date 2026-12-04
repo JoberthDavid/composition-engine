@@ -14,10 +14,10 @@ Crie um `.env` a partir do `.env.example`. As variáveis obrigatórias são:
 
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
-A documentação interativa fica em `/docs`. Para produção, use o `Dockerfile`.
+A porta 8001 é a que o manifold-api espera por padrão (`COMPOSITION_ENGINE_BASE_URL=http://localhost:8001`). A documentação interativa fica em `http://localhost:8001/docs`. Para produção, use o `Dockerfile`.
 
 ## Testes e lint
 

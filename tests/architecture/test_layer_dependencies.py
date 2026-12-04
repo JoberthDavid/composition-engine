@@ -201,7 +201,7 @@ def test_repositories_do_not_depend_on_routes():
     route_imports = {
         module
         for module in imports
-        if module.startswith("app.routes")
+        if module.startswith("app.api")
     }
 
     assert route_imports == set(), (

@@ -11,7 +11,7 @@ from app.repositories.composition_repository import CompositionRepository
 from app.services.composition_resolver import CompositionResolver
 
 # Reutiliza exatamente os métodos atuais de EQ/MO/MA do teste que já foi validado.
-from app.tools.analysis.analysis_recursive_fic_unit import (
+from scripts.analysis.analysis_recursive_fic_unit import (
     MonetaryValueResolver,
     NodeCostResult,
     UnitRecursiveFicCalculator,

@@ -36,9 +36,9 @@ COMPOSITION_CODES = [
 DATA_BASE = "2023-01-01"
 
 
-def test_get_composition_activities_from_railway():
+def test_get_composition_activities_from_scraper():
     """
-    Valida a consulta real das atividades auxiliares no Railway.
+    Valida a consulta real das atividades auxiliares no scraper.
     """
 
     client = CompositionApiClient()
@@ -65,7 +65,7 @@ def test_get_composition_activities_from_railway():
     }
 
     print()
-    print("=== Railway - Composition Activities ===")
+    print("=== Scraper - Composition Activities ===")
     print(f"Tempo da requisição: {duration:.3f} s")
     print(f"Registros retornados: {len(activities)}")
     print(f"Composições distintas: {len(composition_codes)}")
@@ -77,9 +77,9 @@ def test_get_composition_activities_from_railway():
     assert activity_codes
 
 
-def test_get_composition_activities_from_railway_returns_expected_structure():
+def test_get_composition_activities_from_scraper_returns_expected_structure():
     """
-    Valida a estrutura mínima dos registros retornados pelo Railway.
+    Valida a estrutura mínima dos registros retornados pelo scraper.
     """
 
     client = CompositionApiClient()
@@ -101,7 +101,7 @@ def test_get_composition_activities_from_railway_returns_expected_structure():
         assert activity["input_quantity"] is not None
 
 
-def test_get_composition_activities_from_railway_contains_expected_composition():
+def test_get_composition_activities_from_scraper_contains_expected_composition():
     """
     Confirma que a composição raiz 0919013 possui atividades no retorno.
     """
@@ -124,7 +124,7 @@ def test_get_composition_activities_from_railway_contains_expected_composition()
     assert len(root_activities) == 12
 
 
-def test_get_composition_activities_from_railway_contains_expected_activity_codes():
+def test_get_composition_activities_from_scraper_contains_expected_activity_codes():
     """
     Confirma algumas relações de atividades conhecidas da composição 0919013.
     """
@@ -160,7 +160,7 @@ def test_get_composition_activities_from_railway_contains_expected_activity_code
     assert root_activity_codes == expected_activity_codes
 
 
-def test_get_composition_activities_from_railway_does_not_discover_unrequested_compositions():
+def test_get_composition_activities_from_scraper_does_not_discover_unrequested_compositions():
     """
     Confirma que todas as composições retornadas pertencem ao conjunto solicitado.
     """

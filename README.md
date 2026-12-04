@@ -24,10 +24,25 @@ A porta 8001 é a que o manifold-api espera por padrão (`COMPOSITION_ENGINE_BAS
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-pytest                 # testes unitários; não precisam de rede nem de .env
-pytest -m integration  # testes de tests/integration; chamam o manifold-api real
+pytest
 ```
 
-Todo teste dentro de `tests/integration` recebe o marcador `integration` automaticamente e fica fora do `pytest` padrão.
+Os testes não precisam de rede nem de `.env`.
 
-O CI (`.github/workflows/ci.yml`) roda lint e testes unitários a cada push na `main` e em cada pull request. Os testes de integração rodam só sob demanda, pela aba Actions (Run workflow, marcando "Rodar também os testes de integração"). Para isso, cadastre no repositório as variáveis `MANIFOLD_API_BASE_URL` e `MANIFOLD_JWKS_URL` e o segredo `MANIFOLD_API_TOKEN`.
+Os testes em `tests/recorded` exercitam o fluxo completo (árvore da composição 0919013, valores monetários, cálculo) com respostas reais do scraper gravadas em `tests/recorded/data`. Sem gravações, esses testes são pulados. Para gravar (ou regravar depois de mudar as consultas), suba o scraper local com a base do SICRO importada e rode:
+
+```bash
+SCRAPER_RECORD_URL=http://127.0.0.1:8003 pytest tests/recorded
+```
+
+Cada consulta que o composition-engine faria ao gateway do manifold-api é feita direto no scraper local e salva em `tests/recorded/data/<operação>/`. Faça commit desses arquivos. Se um teste passar a fazer uma consulta sem gravação, ele falha indicando o comando acima.
+
+O CI (`.github/workflows/ci.yml`) roda lint e todos os testes a cada push na `main` e em cada pull request.
+
+## Ferramentas de análise
+
+`scripts/` reúne scripts manuais de depuração e análise de cálculo. Eles não fazem parte do serviço, não vão para a imagem Docker e consultam a API real. Rode da raiz do projeto, por exemplo:
+
+```bash
+PYTHONPATH=. python scripts/debug/debug_composition_0919013.py
+```

@@ -1,5 +1,5 @@
 
-#PYTHONPATH=. python app/tools/debug/debug_composition_0919013.py
+#PYTHONPATH=. python scripts/debug/debug_composition_0919013.py
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ from app.services.operational_cost_calculator import (
     OperationalCostCalculator,
 )
 
-from app.tools.debug.debug_query_metrics import (
+from scripts.debug.debug_query_metrics import (
     round_2,
     round_4,
 )

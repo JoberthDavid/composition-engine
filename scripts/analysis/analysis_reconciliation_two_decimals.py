@@ -9,7 +9,7 @@ from app.infrastructure.monetary_value_api_client import MonetaryValueApiClient
 from app.repositories.composition_repository import CompositionRepository
 from app.services.composition_resolver import CompositionResolver
 
-from app.tools.analysis.analysis_recursive_fic_unit import (
+from scripts.analysis.analysis_recursive_fic_unit import (
     MonetaryValueResolver,
     NodeCostResult,
     UnitRecursiveFicCalculator,

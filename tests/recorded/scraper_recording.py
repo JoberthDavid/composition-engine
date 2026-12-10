@@ -80,13 +80,20 @@ def _operation(path: str) -> str:
     return operation
 
 
+# Parâmetros que não entram na chave da gravação. As gravações vêm de um
+# scraper com uma única UF por data-base (DF), em que o filtro de UF dos
+# valores monetários não muda a resposta; sem isso, acrescentar o filtro
+# invalidaria todas as gravações.
+IGNORED_IN_KEY = frozenset({"source_file_uf"})
+
+
 def _normalize_params(
     params: dict[str, Any] | None,
 ) -> dict[str, str]:
     return {
         str(key): str(value)
         for key, value in sorted((params or {}).items())
-        if value is not None
+        if value is not None and key not in IGNORED_IN_KEY
     }
 
 

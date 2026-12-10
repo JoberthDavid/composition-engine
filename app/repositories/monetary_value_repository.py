@@ -212,6 +212,7 @@ class MonetaryValueRepository:
                     group_type_system,
                     source_file,
                     group,
+                    source_file_uf,
                 )
                 for (
                     codes,
@@ -320,6 +321,7 @@ class MonetaryValueRepository:
         type_system: str,
         source_file: str | None,
         group: str,
+        source_file_uf: str | None = None,
     ) -> list[dict]:
         """
         Consulta os valores monetários de um código.
@@ -331,6 +333,7 @@ class MonetaryValueRepository:
             generic_item=code,
             type_system=type_system,
             source_file=source_file,
+            source_file_uf=source_file_uf,
             group=group,
         )
 
@@ -340,6 +343,7 @@ class MonetaryValueRepository:
         type_system: str,
         source_file: str | None,
         group: str,
+        source_file_uf: str | None = None,
     ) -> list[dict]:
         """
         Consulta os valores monetários de um lote de códigos.
@@ -350,5 +354,6 @@ class MonetaryValueRepository:
             generic_item_in=codes,
             type_system=type_system,
             source_file=source_file,
+            source_file_uf=source_file_uf,
             group=group,
         )

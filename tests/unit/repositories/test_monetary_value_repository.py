@@ -146,6 +146,7 @@ def test_load_cache_uses_na_for_materials() -> None:
         generic_item_in=["M001"],
         type_system="NA",
         source_file="2023-01-01",
+        source_file_uf="DF",
         group="MA",
     )
 
@@ -467,3 +468,23 @@ def test_load_cache_batches_only_missing_codes():
         api_client.get_values.call_count
         == first_call_count
     )
+
+def test_load_cache_filters_by_the_uf_of_the_context() -> None:
+    """Os preços mudam por UF: cada consulta leva a UF do cálculo."""
+    api_client = Mock()
+    api_client.get_values.return_value = []
+
+    repository = MonetaryValueRepository(api_client=api_client)
+
+    repository.load_cache(
+        codes_by_group={"MA": {"M001"}, "MO": {"P001"}},
+        type_system="ON",
+        source_file_uf="GO",
+        source_file_data_base=date(2023, 7, 1),
+    )
+
+    calls = api_client.get_values.call_args_list
+
+    assert len(calls) == 2
+    assert {call.kwargs["source_file_uf"] for call in calls} == {"GO"}
+    assert {call.kwargs["source_file"] for call in calls} == {"2023-07-01"}

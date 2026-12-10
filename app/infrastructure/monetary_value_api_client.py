@@ -47,10 +47,18 @@ class MonetaryValueApiClient:
         generic_item_in: list[str] | None = None,
         type_system: str | None = None,
         source_file: str | None = None,
+        source_file_uf: str | None = None,
         classification: str | None = None,
         group: str | None = None,
         unit: str | None = None,
     ) -> list[dict[str, Any]]:
+        """
+        Consulta valores monetários.
+
+        `source_file` é a data-base (AAAA-MM-DD) e `source_file_uf`, a UF
+        dos preços: com mais de uma UF ingerida no mesmo mês, sem a UF a
+        consulta traz os valores de todas.
+        """
         params: dict[str, Any] = {}
 
         if generic_item:
@@ -67,6 +75,9 @@ class MonetaryValueApiClient:
 
         if source_file:
             params["source_file"] = source_file
+
+        if source_file_uf:
+            params["source_file_uf"] = source_file_uf
 
         if classification:
             params["classification"] = classification

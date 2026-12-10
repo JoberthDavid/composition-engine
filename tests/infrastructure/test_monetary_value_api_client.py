@@ -202,3 +202,31 @@ def test_get_values_by_code_returns_empty_when_no_results():
     result = client.get_values_by_code("0919013")
 
     assert result == []
+
+def test_get_values_sends_the_uf_of_the_prices():
+    """Com mais de uma UF no mesmo mês, a UF separa os preços de cada uma."""
+    manifold_client = Mock()
+
+    manifold_client.get.return_value = {
+        "results": [],
+        "next": None,
+    }
+
+    client = MonetaryValueApiClient(
+        manifold_client=manifold_client,
+    )
+
+    client.get_values(
+        generic_item_in=["M0001", "M0002"],
+        source_file="2023-07-01",
+        source_file_uf="GO",
+    )
+
+    manifold_client.get.assert_called_once_with(
+        VALUES_PATH,
+        params={
+            "generic_item__in": "M0001,M0002",
+            "source_file": "2023-07-01",
+            "source_file_uf": "GO",
+        },
+    )

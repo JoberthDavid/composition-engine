@@ -239,6 +239,48 @@ def test_calculate_reuses_result_for_repeated_composition_code() -> None:
     assert calculator.fic_calculator.calculate.call_count == 2
 
 
+def test_calculate_does_not_reuse_results_across_calls() -> None:
+    """
+    O reaproveitamento por código vale apenas dentro de uma chamada.
+    Cada chamada de calculate() recalcula todas as composições, mesmo
+    com a mesma instância e os mesmos códigos: o motor sempre recalcula
+    e nunca guarda resultados entre requisições.
+    """
+
+    calculator = _build_calculator()
+    _configure_zero_cost_calculators(calculator)
+
+    def build_tree() -> CompositionTree:
+        root = CompositionNode(
+            composition=_build_composition(
+                code="0919000",
+            ),
+        )
+
+        root.add_child(
+            CompositionNode(
+                composition=_build_composition(
+                    code="0919001",
+                ),
+            )
+        )
+
+        return CompositionTree(
+            root=root,
+        )
+
+    calculator.calculate(build_tree())
+    calculator.calculate(build_tree())
+
+    # Raiz + filho em cada uma das duas chamadas.
+    assert (
+        calculator.operational_cost_calculator.calculate_total.call_count
+        == 4
+    )
+
+    assert calculator.fic_calculator.calculate.call_count == 4
+
+
 def test_calculate_delegates_cost_components_to_specialized_calculators() -> None:
     """
     CompositionCalculator deve delegar o cálculo dos componentes

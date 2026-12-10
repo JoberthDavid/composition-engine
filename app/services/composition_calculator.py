@@ -181,6 +181,25 @@ class CompositionCalculator:
         # ocorrência só entra na linha do pai. Por isso cada código é
         # calculado uma vez e o resultado é reaproveitado nas demais
         # ocorrências.
+        #
+        # Premissas (não remover sem rever este reaproveitamento):
+        #
+        # 1. O reaproveitamento vale só dentro desta chamada. O motor
+        #    recalcula tudo a cada requisição, porque o budget-engine
+        #    pode obter resultados diferentes dos persistidos no
+        #    pricebook-engine. Por isso o dicionário é local e nunca
+        #    deve virar atributo da instância, nem cache entre
+        #    requisições. Um cache entre requisições só pode guardar
+        #    dados de referência (estrutura e valores monetários),
+        #    nunca resultados calculados.
+        #
+        # 2. O custo unitário de uma composição depende só do seu
+        #    código e do contexto da requisição. Se surgirem overrides
+        #    por ocorrência (alterar uma composição apenas sob um pai
+        #    ou caminho específico), a chave precisa incluir a
+        #    assinatura dos overrides da subárvore, ou o
+        #    reaproveitamento deve ser desligado. Overrides por código
+        #    mantêm a premissa válida.
         results_by_code: dict[
             str,
             CompositionCalculationResult,

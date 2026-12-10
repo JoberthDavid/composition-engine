@@ -394,7 +394,7 @@ class TestRequireJwt:
             == "O algoritmo do JWT não é suportado."
         )
 
-    def test_invalid_subject_returns_401(
+    def test_service_subject_is_accepted(
         self,
         client,
         signing_key,
@@ -403,6 +403,32 @@ class TestRequireJwt:
         token = _build_token(
             signing_key,
             subject="service:123",
+        )
+
+        with patch(
+            "app.api.security._load_jwks",
+            return_value=jwks,
+        ):
+            response = client.get(
+                "/protected",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("subject", ["admin:123", "service:", "user:"])
+    def test_invalid_subject_returns_401(
+        self,
+        client,
+        signing_key,
+        jwks,
+        subject,
+    ):
+        token = _build_token(
+            signing_key,
+            subject=subject,
         )
 
         with patch(

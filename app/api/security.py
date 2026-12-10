@@ -292,7 +292,13 @@ def _decode_token(token: str) -> dict:
             "O subject do JWT é inválido."
         )
 
-    if not subject.startswith("user:"):
+    # "user:<id>": usuário logado no Manifold; "service:<id>": serviço
+    # com credencial (por exemplo, o pricebook-engine pedindo a
+    # validação das composições). Audience e scope continuam exigidos.
+    if not any(
+        subject.startswith(prefix) and len(subject) > len(prefix)
+        for prefix in ("user:", "service:")
+    ):
         raise JwtAuthenticationError(
             "O subject do JWT não possui o formato esperado."
         )

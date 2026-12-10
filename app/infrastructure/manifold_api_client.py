@@ -3,8 +3,35 @@ from __future__ import annotations
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from app.config import get_settings
+from app.infrastructure.concurrency import IO_MAX_WORKERS
+
+
+def _build_session() -> requests.Session:
+    """
+    Sessão HTTP compartilhada pelo processo.
+
+    Reaproveita as conexões (keep-alive) em vez de abrir uma conexão
+    TCP/TLS nova a cada chamada. O pool comporta todas as threads do
+    executor compartilhado.
+    """
+
+    session = requests.Session()
+
+    adapter = HTTPAdapter(
+        pool_connections=4,
+        pool_maxsize=IO_MAX_WORKERS,
+    )
+
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+
+    return session
+
+
+_SESSION = _build_session()
 
 
 class ManifoldApiError(RuntimeError):
@@ -93,7 +120,7 @@ class ManifoldApiClient:
             request_kwargs["json"] = json
 
         try:
-            response = requests.request(
+            response = _SESSION.request(
                 method,
                 url,
                 **request_kwargs,

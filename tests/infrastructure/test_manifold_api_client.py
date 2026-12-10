@@ -17,7 +17,7 @@ def test_get_sends_bearer_token_and_params():
     }
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ) as mock_request:
         client = ManifoldApiClient(
@@ -53,7 +53,7 @@ def test_get_without_token_does_not_send_authorization_header():
     response.json.return_value = {"ok": True}
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ) as mock_request:
         client = ManifoldApiClient(
@@ -84,7 +84,7 @@ def test_post_sends_json_body():
     }
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ) as mock_request:
         client = ManifoldApiClient(
@@ -121,7 +121,7 @@ def test_empty_response_returns_none():
     response.content = b""
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ):
         client = ManifoldApiClient(
@@ -145,7 +145,7 @@ def test_authentication_errors_raise_manifold_api_error(
     response.text = "Unauthorized"
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ):
         client = ManifoldApiClient(
@@ -166,7 +166,7 @@ def test_http_error_raises_manifold_api_error():
     response.text = "Internal Server Error"
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ):
         client = ManifoldApiClient(
@@ -182,7 +182,7 @@ def test_http_error_raises_manifold_api_error():
 
 def test_connection_error_raises_manifold_api_error():
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         side_effect=requests.RequestException(
             "connection error"
         ),
@@ -207,7 +207,7 @@ def test_invalid_json_raises_manifold_api_error():
     )
 
     with patch(
-        "app.infrastructure.manifold_api_client.requests.request",
+        "app.infrastructure.manifold_api_client._SESSION.request",
         return_value=response,
     ):
         client = ManifoldApiClient(

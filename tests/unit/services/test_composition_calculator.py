@@ -186,29 +186,32 @@ def test_calculate_processes_children_before_parent() -> None:
     )
 
 
-def test_calculate_preserves_distinct_occurrences_with_same_composition_code() -> None:
+def test_calculate_reuses_result_for_repeated_composition_code() -> None:
     """
-    Duas ocorrências da mesma composição devem ser calculadas
-    como nós distintos da árvore.
+    Duas ocorrências da mesma composição continuam sendo nós distintos
+    da árvore, mas o custo da composição é calculado uma única vez e
+    reaproveitado na segunda ocorrência.
     """
 
     calculator = _build_calculator()
     _configure_zero_cost_calculators(calculator)
 
-    composition = _build_composition(
+    root = CompositionNode(
+        composition=_build_composition(
+            code="0919000",
+        ),
+    )
+
+    repeated = _build_composition(
         code="0919001",
     )
 
-    root = CompositionNode(
-        composition=composition,
-    )
-
     child_1 = CompositionNode(
-        composition=composition,
+        composition=repeated,
     )
 
     child_2 = CompositionNode(
-        composition=composition,
+        composition=repeated,
     )
 
     root.add_child(child_1)
@@ -222,17 +225,18 @@ def test_calculate_preserves_distinct_occurrences_with_same_composition_code() -
 
     assert result.node is root
 
+    # Raiz + uma única vez para 0919001.
     assert (
         calculator.operational_cost_calculator.calculate_total.call_count
-        == 3
+        == 2
     )
 
     assert (
         calculator.operational_cost_calculator.calculate_unit.call_count
-        == 3
+        == 2
     )
 
-    assert calculator.fic_calculator.calculate.call_count == 3
+    assert calculator.fic_calculator.calculate.call_count == 2
 
 
 def test_calculate_delegates_cost_components_to_specialized_calculators() -> None:

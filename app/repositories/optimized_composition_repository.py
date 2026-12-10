@@ -1,3 +1,6 @@
+from typing import Callable
+
+from app.infrastructure import concurrency
 from app.infrastructure.composition_api_client import CompositionApiClient
 
 
@@ -35,6 +38,19 @@ class OptimizedCompositionRepository:
         Os transportes LN, RP, PV e FR não participam desta
         descoberta estrutural e serão tratados separadamente.
         """
+        return self.prefetch_child_codes(
+            composition_codes
+        )()
+
+    def prefetch_child_codes(
+        self,
+        composition_codes: list[str],
+    ) -> Callable[[], dict[str, list[str]]]:
+        """
+        Dispara agora as consultas de atividades e transportes e
+        devolve uma função que espera as respostas e monta o mesmo
+        resultado de get_child_codes_by_composition_codes().
+        """
         normalized_codes = list(
             dict.fromkeys(
                 str(code)
@@ -44,22 +60,35 @@ class OptimizedCompositionRepository:
         )
 
         if not normalized_codes:
-            return {}
+            return lambda: {}
 
-        activities = (
-        self.api_client.get_composition_activities_by_codes(
-                normalized_codes,
-                data_base=self.composition_data_base,
-            )
+        # As duas consultas são independentes e saem em paralelo.
+        activities_future = concurrency.submit(
+            self.api_client.get_composition_activities_by_codes,
+            normalized_codes,
+            data_base=self.composition_data_base,
         )
 
-        transports = (
-            self.api_client.get_composition_transports_by_codes(
-                normalized_codes,
-                data_base=self.composition_data_base,
-            )
+        transports_future = concurrency.submit(
+            self.api_client.get_composition_transports_by_codes,
+            normalized_codes,
+            data_base=self.composition_data_base,
         )
 
+        def collect() -> dict[str, list[str]]:
+            return self._build_children(
+                activities=activities_future.result(),
+                transports=transports_future.result(),
+            )
+
+        return collect
+
+    @staticmethod
+    def _build_children(
+        *,
+        activities: list[dict],
+        transports: list[dict],
+    ) -> dict[str, list[str]]:
         children_by_composition: dict[str, list[str]] = {}
 
         for activity in activities:

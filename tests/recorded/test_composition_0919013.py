@@ -560,3 +560,48 @@ def test_composition_0919013_optimized_regression() -> None:
     assert result.composition_unit_cost == (
         expected_value
     )
+
+def test_composition_0919013_calculates_each_code_once(monkeypatch) -> None:
+    """
+    A 0919013 tem 121 ocorrências na árvore, mas só 28 composições
+    distintas. Cada composição é calculada uma única vez.
+    """
+
+    from app.composition_root import CompositionRoot
+    from app.domain.calculation_context import CalculationContext
+    from app.services.composition_calculator import CompositionCalculator
+
+    calculated_codes: list[str] = []
+
+    original_calculate_node = CompositionCalculator._calculate_node
+
+    def counting_calculate_node(self, *, node, execution):
+        calculated_codes.append(str(node.composition.code))
+        return original_calculate_node(
+            self,
+            node=node,
+            execution=execution,
+        )
+
+    monkeypatch.setattr(
+        CompositionCalculator,
+        "_calculate_node",
+        counting_calculate_node,
+    )
+
+    service = CompositionRoot(
+        composition_data_base="2023-01-01",
+    ).create_composition_calculation(
+        calculation_context=CalculationContext(
+            source_file_uf="DF",
+            source_file_data_base=date(2023, 1, 1),
+            type_system="ON",
+            methodology="SC",
+        ),
+    )
+
+    result = service.calculate(composition_id="0919013")
+
+    assert len(calculated_codes) == 28
+    assert len(set(calculated_codes)) == 28
+    assert str(result.composition_unit_cost) == "124841.98"

@@ -100,6 +100,28 @@ def _build_tree_signature(
     return signature
 
 
+def _wire_prefetch(
+    repository: MagicMock,
+    optimized_repository: MagicMock,
+) -> None:
+    """
+    O resolver otimizado usa as variantes prefetch_*, que disparam as
+    consultas e devolvem uma função que espera o resultado. Nos mocks,
+    elas delegam para os métodos síncronos configurados em cada teste.
+    """
+
+    repository.prefetch_by_codes.side_effect = (
+        lambda codes: lambda: repository.get_by_codes(codes)
+    )
+
+    optimized_repository.prefetch_child_codes.side_effect = (
+        lambda codes: lambda: (
+            optimized_repository
+            .get_child_codes_by_composition_codes(codes)
+        )
+    )
+
+
 def _build_repositories() -> tuple[MagicMock, MagicMock]:
     root_reference_1 = _build_reference(
         code="B",
@@ -160,6 +182,8 @@ def _build_repositories() -> tuple[MagicMock, MagicMock]:
             for code in codes
         }
     )
+
+    _wire_prefetch(repository, optimized_repository)
 
     return repository, optimized_repository
 
@@ -272,6 +296,8 @@ def test_resolve_tree_strategies_preserve_multiple_occurrences() -> None:
             for code in codes
         }
     )
+
+    _wire_prefetch(repository, optimized_repository)
 
     baseline_resolver = CompositionResolver(
         repository=repository,
@@ -441,6 +467,8 @@ def test_resolve_tree_strategies_preserve_reference_order_and_data() -> None:
         }
     )
 
+    _wire_prefetch(repository, optimized_repository)
+
     baseline_resolver = CompositionResolver(
         repository=repository,
     )
@@ -564,6 +592,8 @@ def test_resolve_tree_strategies_raise_same_error_for_missing_composition() -> N
         }
     )
 
+    _wire_prefetch(repository, optimized_repository)
+
     baseline_resolver = CompositionResolver(
         repository=repository,
     )
@@ -660,6 +690,8 @@ def test_resolve_tree_strategies_raise_same_error_for_cycle() -> None:
             for code in codes
         }
     )
+
+    _wire_prefetch(repository, optimized_repository)
 
     baseline_resolver = CompositionResolver(
         repository=repository,

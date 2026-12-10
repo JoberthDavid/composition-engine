@@ -1,4 +1,7 @@
+from typing import Callable
+
 from app.domain.composition import Composition
+from app.infrastructure import concurrency
 from app.infrastructure.composition_api_client import CompositionApiClient
 
 
@@ -68,6 +71,22 @@ class CompositionRepository:
         BATCH_SIZE para respeitar a paginação da API.
         """
 
+        return self.prefetch_by_codes(codes)()
+
+    def prefetch_by_codes(
+        self,
+        codes: list[str],
+    ) -> Callable[[], list[Composition]]:
+        """
+        Dispara agora as consultas dos códigos ausentes do cache e
+        devolve uma função que espera as respostas.
+
+        Os lotes saem em paralelo. Enquanto eles estão em andamento,
+        quem chamou pode disparar outras consultas (por exemplo, a
+        estrutura dos mesmos códigos) e só depois chamar a função
+        devolvida. O cache é atualizado na thread que espera.
+        """
+
         normalized_codes = list(
             dict.fromkeys(
                 str(code)
@@ -75,41 +94,40 @@ class CompositionRepository:
             )
         )
 
-        compositions_by_code: dict[str, Composition] = {}
-        missing_codes: list[str] = []
-
-        for code in normalized_codes:
-            if code in self._cache:
-                compositions_by_code[code] = self._cache[code]
-            else:
-                missing_codes.append(code)
-
-        for batch in self._build_batches(
-            missing_codes,
-        ):
-            compositions_data = (
-                self.api_client.get_compositions_by_codes(
-                    batch
-                )
-            )
-
-            for composition_data in compositions_data:
-                composition = Composition.from_api_data(
-                    composition_data
-                )
-
-                composition_code = str(
-                    composition.code
-                )
-
-                self._cache[composition_code] = composition
-                compositions_by_code[composition_code] = composition
-
-        return [
-            compositions_by_code[code]
+        missing_codes = [
+            code
             for code in normalized_codes
-            if code in compositions_by_code
+            if code not in self._cache
         ]
+
+        futures = [
+            concurrency.submit(
+                self.api_client.get_compositions_by_codes,
+                batch,
+            )
+            for batch in self._build_batches(
+                missing_codes,
+            )
+        ]
+
+        def collect() -> list[Composition]:
+            for future in futures:
+                for composition_data in future.result():
+                    composition = Composition.from_api_data(
+                        composition_data
+                    )
+
+                    self._cache[
+                        str(composition.code)
+                    ] = composition
+
+            return [
+                self._cache[code]
+                for code in normalized_codes
+                if code in self._cache
+            ]
+
+        return collect
 
     def _build_batches(
         self,

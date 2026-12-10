@@ -175,12 +175,36 @@ class CompositionCalculator:
 
         execution = CalculationExecution()
 
+        # Uma mesma composição pode aparecer várias vezes na árvore
+        # (por exemplo, uma auxiliar usada por vários pais). O custo
+        # unitário dela não depende de onde aparece: a quantidade da
+        # ocorrência só entra na linha do pai. Por isso cada código é
+        # calculado uma vez e o resultado é reaproveitado nas demais
+        # ocorrências.
+        results_by_code: dict[
+            str,
+            CompositionCalculationResult,
+        ] = {}
+
         for node in tree.walk_post_order():
 
-            result = self._calculate_node(
-                node=node,
-                execution=execution,
+            code = str(node.composition.code)
+
+            # A raiz é sempre calculada, para que o resultado final
+            # aponte para o próprio nó raiz.
+            result = (
+                None
+                if node is tree.root
+                else results_by_code.get(code)
             )
+
+            if result is None:
+                result = self._calculate_node(
+                    node=node,
+                    execution=execution,
+                )
+
+                results_by_code[code] = result
 
             execution.add_result(
                 node=node,

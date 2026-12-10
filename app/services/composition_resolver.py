@@ -1,3 +1,5 @@
+from typing import Callable
+
 from app.domain.composition_input import CompositionInput
 from app.domain.composition_node import CompositionNode
 from app.domain.composition_tree import CompositionTree
@@ -102,12 +104,19 @@ class CompositionResolver:
                 "optimized strategy."
             )
 
+        # A estrutura da raiz é consultada junto com a própria raiz.
+        pending_structure = self._start_structure_discovery(
+            codes=[str(composition_code)],
+            structural_children_cache={},
+        )
+
         root_node = self._create_root_node(
             composition_code=composition_code,
         )
 
         self._expand_levels_optimized(
             root_node=root_node,
+            pending_structure=pending_structure,
         )
 
         return CompositionTree(
@@ -271,9 +280,68 @@ class CompositionResolver:
     # EXPANSÃO OTIMIZADA POR NÍVEIS
     # ============================================================
 
+    def _start_structure_discovery(
+        self,
+        codes: list[str],
+        structural_children_cache: dict[str, list[str]],
+    ) -> tuple[list[str], Callable[[], dict[str, list[str]]]] | None:
+        """
+        Dispara a descoberta estrutural dos códigos que ainda não
+        estão no cache e devolve o que é preciso para concluí-la.
+        """
+
+        codes_to_query = [
+            code
+            for code in dict.fromkeys(codes)
+            if code not in structural_children_cache
+        ]
+
+        if not codes_to_query:
+            return None
+
+        return (
+            codes_to_query,
+            self.optimized_repository.prefetch_child_codes(
+                codes_to_query
+            ),
+        )
+
+    @staticmethod
+    def _finish_structure_discovery(
+        pending_structure: tuple[
+            list[str],
+            Callable[[], dict[str, list[str]]],
+        ] | None,
+        structural_children_cache: dict[str, list[str]],
+    ) -> None:
+        """
+        Espera a descoberta estrutural disparada antes e guarda o
+        resultado no cache. Códigos sem filhos ficam com [].
+        """
+
+        if pending_structure is None:
+            return
+
+        codes_to_query, collect = pending_structure
+
+        discovered_children = collect()
+
+        for code in codes_to_query:
+            structural_children_cache[code] = [
+                str(child_code)
+                for child_code in discovered_children.get(
+                    code,
+                    [],
+                )
+            ]
+
     def _expand_levels_optimized(
         self,
         root_node: CompositionNode,
+        pending_structure: tuple[
+            list[str],
+            Callable[[], dict[str, list[str]]],
+        ] | None = None,
     ) -> None:
         """
         Expande a árvore utilizando consultas agrupadas por nível.
@@ -347,32 +415,26 @@ class CompositionResolver:
             # DESCOBERTA ESTRUTURAL
             # ========================================================
 
-            codes_to_query = [
-                code
-                for code in current_codes
-                if code not in structural_children_cache
-            ]
+            # A estrutura desta fronteira normalmente já foi
+            # disparada junto com as composições, no nível anterior.
+            # Aqui só se espera o resultado e se consulta o que
+            # eventualmente tenha ficado de fora.
+            self._finish_structure_discovery(
+                pending_structure,
+                structural_children_cache,
+            )
 
-            if codes_to_query:
+            pending_structure = None
 
-                discovered_children = (
-                    self.optimized_repository
-                    .get_child_codes_by_composition_codes(
-                        codes_to_query
-                    )
-                )
-
-                for code in codes_to_query:
-
-                    structural_children_cache[code] = [
-                        str(child_code)
-                        for child_code in (
-                            discovered_children.get(
-                                code,
-                                [],
-                            )
-                        )
-                    ]
+            self._finish_structure_discovery(
+                self._start_structure_discovery(
+                    codes=current_codes,
+                    structural_children_cache=(
+                        structural_children_cache
+                    ),
+                ),
+                structural_children_cache,
+            )
 
             # ========================================================
             # CANDIDATOS DE TODA A FRONTEIRA
@@ -405,11 +467,23 @@ class CompositionResolver:
             # CARREGA COMPOSIÇÕES EM LOTE
             # ========================================================
 
-            child_compositions = (
-                self.repository.get_by_codes(
+            # As composições filhas e a estrutura delas (atividades
+            # e transportes) saem ao mesmo tempo: o nível inteiro
+            # custa uma única espera de rede.
+            collect_compositions = (
+                self.repository.prefetch_by_codes(
                     candidate_codes
                 )
             )
+
+            pending_structure = self._start_structure_discovery(
+                codes=candidate_codes,
+                structural_children_cache=(
+                    structural_children_cache
+                ),
+            )
+
+            child_compositions = collect_compositions()
 
             compositions_by_code = {
                 str(composition.code): composition

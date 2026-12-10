@@ -1,11 +1,14 @@
+import logging
 from datetime import date
 
-from concurrent.futures import ThreadPoolExecutor
-
 from app.domain.monetary_value import MonetaryValue
+from app.infrastructure import concurrency
 from app.infrastructure.monetary_value_api_client import (
     MonetaryValueApiClient,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class MonetaryValueRepository:
@@ -57,9 +60,9 @@ class MonetaryValueRepository:
         if normalized_code in self._cache:
             return self._cache[normalized_code]
 
-        print(
-            f"[CACHE MISS] MonetaryValueRepository.get_by_code("
-            f"{normalized_code})"
+        logger.debug(
+            "Valor monetário fora do cache: %s",
+            normalized_code,
         )
 
         values = self.api_client.get_values_by_code(
@@ -202,44 +205,36 @@ class MonetaryValueRepository:
         if not requests_to_make:
             return
 
-        with ThreadPoolExecutor(
-            max_workers=8,
-        ) as executor:
-            futures = [
-                executor.submit(
-                    self._load_values_for_batch,
-                    codes,
-                    group_type_system,
-                    source_file,
-                    group,
-                    source_file_uf,
-                )
-                for (
-                    codes,
-                    group_type_system,
-                    source_file,
-                    group,
-                ) in requests_to_make
-            ]
+        # Os lotes saem em paralelo pelo executor compartilhado do
+        # processo; esta thread só espera e guarda os resultados.
+        futures = [
+            concurrency.submit(
+                self._load_values_for_batch,
+                codes,
+                group_type_system,
+                source_file,
+                group,
+                source_file_uf,
+            )
+            for (
+                codes,
+                group_type_system,
+                source_file,
+                group,
+            ) in requests_to_make
+        ]
 
-            # for future in futures:
-            #     values = future.result()
-            #     self._store_values(values)
-            for future in futures:
-                values = future.result()
+        for future in futures:
+            values = future.result()
 
-                print(
-                    f"[BATCH] valores recebidos: {len(values)}"
-                )
+            self._store_values(values)
 
-                self._store_values(values)
-
-                print(
-                    f"[CACHE] códigos armazenados: "
-                    f"{self.cache_size}"
-                )
-
-
+        logger.debug(
+            "Valores monetários carregados: %d lote(s), %d código(s) "
+            "no cache",
+            len(requests_to_make),
+            self.cache_size,
+        )
 
     def _store_values(
         self,

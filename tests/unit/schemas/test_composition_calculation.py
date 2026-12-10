@@ -9,6 +9,7 @@ from app.schemas.composition_calculation import (
     CompositionCalculationLinesResponse,
     CompositionCalculationRequest,
     CompositionCalculationResponse,
+    CompositionCostSummaryResponse,
     CompositionReferenceLineResponse,
 )
 
@@ -82,11 +83,29 @@ def test_request_rejects_invalid_reference_base_date() -> None:
         )
 
 
+def _costs() -> CompositionCostSummaryResponse:
+    return CompositionCostSummaryResponse(
+        production=Decimal("1"),
+        equipment_hourly_cost=Decimal("0"),
+        labor_hourly_cost=Decimal("0"),
+        execution_hourly_cost=Decimal("0"),
+        execution_unit_cost=Decimal("0"),
+        fic_percentage=Decimal("0"),
+        fic_cost=Decimal("0"),
+        operational_unit_cost=Decimal("0"),
+        operational_total=Decimal("0"),
+        materials_cost=Decimal("0"),
+        auxiliary_cost=Decimal("0"),
+        fixed_time_cost=Decimal("0"),
+    )
+
+
 def test_response_accepts_decimal_unit_cost() -> None:
     response = CompositionCalculationResponse(
         composition_id="0919013",
         reference_base_date="2021-10-01",
         unit_cost=Decimal("105890.00"),
+        costs=_costs(),
     )
 
     assert response.unit_cost == Decimal("105890.00")
@@ -97,6 +116,7 @@ def test_response_serializes_decimal_without_float_conversion() -> None:
         composition_id="0919013",
         reference_base_date="2021-10-01",
         unit_cost=Decimal("105890.00"),
+        costs=_costs(),
     )
 
     data = response.model_dump()
@@ -118,6 +138,7 @@ def test_detail_response_accepts_composition_reference() -> None:
         composition_id="0919013",
         reference_base_date="2021-10-01",
         unit_cost=Decimal("20"),
+        costs=_costs(),
         detail=CompositionCalculationLinesResponse(
             equipment=[],
             labor=[],

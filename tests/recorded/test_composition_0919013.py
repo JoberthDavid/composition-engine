@@ -605,3 +605,64 @@ def test_composition_0919013_calculates_each_code_once(monkeypatch) -> None:
     assert len(calculated_codes) == 28
     assert len(set(calculated_codes)) == 28
     assert str(result.composition_unit_cost) == "124841.98"
+
+
+def test_composition_0919013_applies_fic_on_execution_unit_cost(
+    monkeypatch,
+) -> None:
+    """
+    A 4805751 (FIC 0,0224) aparece na árvore da 0919013, inclusive
+    direto na raiz. O FIC incide sobre o custo unitário de execução
+    (equipamentos + mão de obra, divididos pela produção) e entra no
+    custo operacional unitário antes de materiais, AX e TF.
+    """
+
+    from decimal import Decimal
+
+    from app.composition_root import CompositionRoot
+    from app.domain.calculation_context import CalculationContext
+    from app.services.composition_calculator import CompositionCalculator
+
+    results_by_code = {}
+
+    original_calculate_node = CompositionCalculator._calculate_node
+
+    def capturing_calculate_node(self, *, node, execution):
+        result = original_calculate_node(
+            self,
+            node=node,
+            execution=execution,
+        )
+        results_by_code[str(node.composition.code)] = result
+        return result
+
+    monkeypatch.setattr(
+        CompositionCalculator,
+        "_calculate_node",
+        capturing_calculate_node,
+    )
+
+    service = CompositionRoot(
+        composition_data_base="2023-01-01",
+    ).create_composition_calculation(
+        calculation_context=CalculationContext(
+            source_file_uf="DF",
+            source_file_data_base=date(2023, 1, 1),
+            type_system="ON",
+            methodology="SC",
+        ),
+    )
+
+    service.calculate(composition_id="0919013")
+
+    result = results_by_code["4805751"]
+
+    assert result.fic_percentage == Decimal("0.02240")
+    assert result.production == Decimal("0.40000")
+    assert result.execution_hourly_cost == Decimal("19.8419")
+    # 19,8419 / 0,4
+    assert result.execution_unit_cost == Decimal("49.6048")
+    # 49,6048 × 0,0224 = 1,11114752
+    assert result.fic_cost == Decimal("1.1111")
+    assert result.operational_unit == Decimal("50.7159")
+    assert result.composition_unit_cost == Decimal("50.72")

@@ -406,6 +406,8 @@ class CompositionCalculator:
             equipment_cost=equipment_cost,
             labor_cost=labor_cost,
             fic_cost=fic_cost,
+            execution_hourly_cost=operational_base,
+            execution_unit_cost=operational_unit_without_fic,
             operational_total=operational_total,
             operational_unit=operational_unit,
             materials_cost=materials_cost,

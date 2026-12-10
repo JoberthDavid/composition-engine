@@ -8,6 +8,7 @@ from app.api.dependencies import (
 from app.api.schemas import CompositionExplosionResponse
 from app.schemas.composition_calculation import (
     CompositionCalculationDetailResponse,
+    CompositionCostSummaryResponse,
     CompositionCalculationLinesResponse,
     CompositionCalculationResponse,
     CompositionReferenceLineResponse,
@@ -39,6 +40,23 @@ def _count_nodes(node) -> int:
     )
 
 
+def _build_costs(result) -> CompositionCostSummaryResponse:
+    return CompositionCostSummaryResponse(
+        production=result.production,
+        equipment_hourly_cost=result.equipment_cost,
+        labor_hourly_cost=result.labor_cost,
+        execution_hourly_cost=result.execution_hourly_cost,
+        execution_unit_cost=result.execution_unit_cost,
+        fic_percentage=result.fic_percentage,
+        fic_cost=result.fic_cost,
+        operational_unit_cost=result.operational_unit,
+        operational_total=result.operational_total,
+        materials_cost=result.materials_cost,
+        auxiliary_cost=result.auxiliary_cost,
+        fixed_time_cost=result.fixed_time_cost,
+    )
+
+
 @router.post(
     "/{composition_code}/calculate",
     response_model=CompositionCalculationResponse,
@@ -66,6 +84,7 @@ def calculate(
         composition_id=result.composition_code,
         reference_base_date=context.reference_base_date,
         unit_cost=result.composition_unit_cost,
+        costs=_build_costs(result),
     )
 
 @router.post(
@@ -95,6 +114,7 @@ def calculate_detail(
         composition_id=result.composition_code,
         reference_base_date=context.reference_base_date,
         unit_cost=result.composition_unit_cost,
+        costs=_build_costs(result),
         detail=CompositionCalculationLinesResponse(
             equipment=[
                 EquipmentLineResponse(

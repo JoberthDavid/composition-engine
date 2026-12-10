@@ -15,6 +15,39 @@ from app.domain.composition_line_result import (
 )
 
 
+# Subtotais da marcha de cálculo usados pelas respostas falsas.
+# 4805751: mão de obra 19,8419/h, produção 0,4 e FIC 0,0224.
+COST_ATTRS = {
+    "production": Decimal("0.40000"),
+    "equipment_cost": Decimal("0"),
+    "labor_cost": Decimal("19.8419"),
+    "execution_hourly_cost": Decimal("19.8419"),
+    "execution_unit_cost": Decimal("49.6048"),
+    "fic_percentage": Decimal("0.02240"),
+    "fic_cost": Decimal("1.1111"),
+    "operational_unit": Decimal("50.7159"),
+    "operational_total": Decimal("20.2864"),
+    "materials_cost": Decimal("0"),
+    "auxiliary_cost": Decimal("0"),
+    "fixed_time_cost": Decimal("0"),
+}
+
+EXPECTED_COSTS = {
+    "production": "0.40000",
+    "equipment_hourly_cost": "0",
+    "labor_hourly_cost": "19.8419",
+    "execution_hourly_cost": "19.8419",
+    "execution_unit_cost": "49.6048",
+    "fic_percentage": "0.02240",
+    "fic_cost": "1.1111",
+    "operational_unit_cost": "50.7159",
+    "operational_total": "20.2864",
+    "materials_cost": "0",
+    "auxiliary_cost": "0",
+    "fixed_time_cost": "0",
+}
+
+
 def create_test_app(
     service: Mock,
 ) -> FastAPI:
@@ -34,6 +67,7 @@ def test_calculate_returns_public_contract(jwt_headers) -> None:
 
     service.calculate.return_value = Mock(
         composition_code="0919013",
+        **COST_ATTRS,
         composition_unit_cost=Decimal(
             "105890.00"
         ),
@@ -61,6 +95,7 @@ def test_calculate_returns_public_contract(jwt_headers) -> None:
         "composition_id": "0919013",
         "reference_base_date": "2023-01-01",
         "unit_cost": "105890.00",
+        "costs": EXPECTED_COSTS,
     }
 
     service.calculate.assert_called_once_with(
@@ -164,6 +199,7 @@ class FakeCompositionCalculationService:
 
         return SimpleNamespace(
             composition_code="0919013",
+        **COST_ATTRS,
             composition_unit_cost=Decimal("800.00"),
         )
 
@@ -220,6 +256,7 @@ def test_calculate_returns_expected_response(jwt_headers) -> None:
         "composition_id": "0919013",
         "reference_base_date": "2023-01-01",
         "unit_cost": "800.00",
+        "costs": EXPECTED_COSTS,
     }
 
 def test_calculate_rejects_missing_reference_base_date(jwt_headers) -> None:
@@ -270,6 +307,7 @@ def test_calculate_detail_returns_complete_cost_breakdown(
 
     service.calculate.return_value = SimpleNamespace(
         composition_code="0919013",
+        **COST_ATTRS,
         composition_unit_cost=Decimal("105890.123456"),
         equipment_items=[
             SimpleNamespace(
@@ -339,6 +377,7 @@ def test_calculate_detail_returns_complete_cost_breakdown(
     assert data["composition_id"] == "0919013"
     assert data["reference_base_date"] == "2023-01-01"
     assert data["unit_cost"] == "105890.123456"
+    assert data["costs"] == EXPECTED_COSTS
 
     assert len(data["detail"]["equipment"]) == 2
     assert len(data["detail"]["labor"]) == 1
@@ -395,6 +434,7 @@ def test_calculate_detail_returns_composition_references(
 
     service.calculate.return_value = SimpleNamespace(
         composition_code="0919013",
+        **COST_ATTRS,
         composition_unit_cost=Decimal("20.00"),
         equipment_items=[],
         labor_items=[],

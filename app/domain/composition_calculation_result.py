@@ -27,6 +27,8 @@ class CompositionCalculationResult:
         equipment_cost: Decimal = Decimal("0"),
         labor_cost: Decimal = Decimal("0"),
         fic_cost: Decimal = Decimal("0"),
+        execution_hourly_cost: Decimal = Decimal("0"),
+        execution_unit_cost: Decimal = Decimal("0"),
         operational_total: Decimal = Decimal("0"),
         operational_unit: Decimal = Decimal("0"),
         materials_cost: Decimal = Decimal("0"),
@@ -54,17 +56,29 @@ class CompositionCalculationResult:
             Soma dos custos de mão de obra.
 
         fic_cost:
-            Custo calculado do FIC.
+            Custo unitário do FIC:
+
+                execution_unit_cost × FIC
+
+        execution_hourly_cost:
+            Custo horário de execução:
+
+                equipamentos + mão de obra
+
+        execution_unit_cost:
+            Custo unitário de execução, antes do FIC:
+
+                execution_hourly_cost ÷ produção
 
         operational_total:
-            Soma de:
+            Custo operacional total, com FIC:
 
-                equipamentos
-                + mão de obra
-                + FIC
+                operational_unit × produção
 
         operational_unit:
-            Custo operacional dividido pela produção.
+            Custo operacional unitário, com FIC:
+
+                execution_unit_cost + fic_cost
 
         materials_cost:
             Soma dos custos de materiais.
@@ -110,6 +124,14 @@ class CompositionCalculationResult:
         # ========================================================
 
         self.fic_cost = fic_cost
+
+        # ========================================================
+        # 3.1 EXECUÇÃO (ANTES DO FIC)
+        # ========================================================
+
+        self.execution_hourly_cost = execution_hourly_cost
+
+        self.execution_unit_cost = execution_unit_cost
 
         # ========================================================
         # 4. CUSTO OPERACIONAL

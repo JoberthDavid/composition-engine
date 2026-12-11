@@ -32,20 +32,33 @@ class CompositionApiClient:
     def get_compositions_by_codes(
         self,
         codes: list[str],
+        data_base: str | None = None,
     ) -> list[dict[str, Any]]:
+        """
+        Cabeçalho das composições (unidade, FIC, produção).
+
+        `data_base` é a data-base da estrutura (o analítico do mês):
+        quando a FIC ou a produção mudam entre meses, há um registro
+        por versão, e sem a data-base a API devolve todas.
+        """
         if not codes:
             return []
+
+        params: dict[str, Any] = {
+            "generic_item__code__in": ",".join(
+                str(code)
+                for code in codes
+            ),
+        }
+
+        if data_base:
+            params["data_base"] = data_base
 
         try:
             response = self.manifold_client.get(
                 "/api/integrations/"
                 "pricebook-engine/buscar-composicoes/",
-                params={
-                    "generic_item__code__in": ",".join(
-                        str(code)
-                        for code in codes
-                    ),
-                },
+                params=params,
             )
         except Exception as exc:
             raise CompositionApiError(

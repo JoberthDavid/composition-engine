@@ -22,8 +22,12 @@ class CompositionRepository:
     def __init__(
         self,
         api_client: CompositionApiClient,
+        composition_data_base: str | None = None,
     ) -> None:
         self.api_client = api_client
+
+        # Data-base da estrutura (analítico do mês) usada no cabeçalho.
+        self.composition_data_base = composition_data_base
 
         self._cache: dict[str, Composition] = {}
 
@@ -42,9 +46,7 @@ class CompositionRepository:
         if normalized_code in self._cache:
             return self._cache[normalized_code]
 
-        compositions = self.api_client.get_compositions_by_codes(
-            [normalized_code]
-        )
+        compositions = self._fetch([normalized_code])
 
         if not compositions:
             return None
@@ -102,7 +104,7 @@ class CompositionRepository:
 
         futures = [
             concurrency.submit(
-                self.api_client.get_compositions_by_codes,
+                self._fetch,
                 batch,
             )
             for batch in self._build_batches(
@@ -128,6 +130,18 @@ class CompositionRepository:
             ]
 
         return collect
+
+    def _fetch(
+        self,
+        codes: list[str],
+    ) -> list[dict]:
+        if self.composition_data_base:
+            return self.api_client.get_compositions_by_codes(
+                codes,
+                data_base=self.composition_data_base,
+            )
+
+        return self.api_client.get_compositions_by_codes(codes)
 
     def _build_batches(
         self,

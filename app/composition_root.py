@@ -87,6 +87,7 @@ class CompositionRoot:
 
         composition_repository = CompositionRepository(
             api_client=api_client,
+            composition_data_base=self.composition_data_base,
         )
 
         optimized_repository = (
@@ -155,6 +156,7 @@ class CompositionRoot:
         composition_repository = (
             CompositionRepository(
                 api_client=composition_api_client,
+                composition_data_base=self.composition_data_base,
             )
         )
 

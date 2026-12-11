@@ -86,14 +86,26 @@ def _operation(path: str) -> str:
 # invalidaria todas as gravações.
 IGNORED_IN_KEY = frozenset({"source_file_uf"})
 
+# Pelo mesmo motivo (uma só data-base gravada, 2023-01-01), a data-base
+# da estrutura no cabeçalho das composições não muda a resposta.
+IGNORED_IN_KEY_BY_OPERATION = {
+    "buscar-composicoes": frozenset({"data_base"}),
+}
+
 
 def _normalize_params(
     params: dict[str, Any] | None,
+    operation: str | None = None,
 ) -> dict[str, str]:
+    ignored = IGNORED_IN_KEY | IGNORED_IN_KEY_BY_OPERATION.get(
+        operation or "",
+        frozenset(),
+    )
+
     return {
         str(key): str(value)
         for key, value in sorted((params or {}).items())
-        if value is not None and key not in IGNORED_IN_KEY
+        if value is not None and key not in ignored
     }
 
 
@@ -193,7 +205,7 @@ def fake_request(
     """Substituto de ManifoldApiClient._request usado nos testes."""
 
     operation = _operation(path)
-    normalized_params = _normalize_params(params)
+    normalized_params = _normalize_params(params, operation)
 
     recording = _recording_path(
         method=method,

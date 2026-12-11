@@ -18,11 +18,13 @@ class MonetaryValueRepository:
 
     O cache é organizado por código de item monetário.
 
-    Os type systems utilizados pelo SICRO dependem do grupo:
+    O sistema (type_system) consultado depende do grupo:
 
-        EQ -> ON
-        MO -> ON
-        MA -> NA
+        EQ -> o sistema do cálculo (ON ou DS)
+        MO -> o sistema do cálculo (ON ou DS)
+        MA -> NA (material não tem desoneração)
+
+    Sem sistema informado, EQ e MO usam ON.
 
     O cache é incremental quando o contexto de cálculo permanece
     o mesmo. Quando o contexto muda, o cache anterior é invalidado.
@@ -173,7 +175,10 @@ class MonetaryValueRepository:
         requests_to_make = []
 
         for group, codes in codes_by_group.items():
-            group_type_system = self.GROUP_TYPE_SYSTEMS[group]
+            group_type_system = self._type_system_for_group(
+                group,
+                type_system,
+            )
 
             missing_codes = sorted(
                 code
@@ -235,6 +240,24 @@ class MonetaryValueRepository:
             len(requests_to_make),
             self.cache_size,
         )
+
+    def _type_system_for_group(
+        self,
+        group: str,
+        type_system: str | None,
+    ) -> str:
+        """
+        Sistema a consultar para o grupo.
+
+        Equipamento e mão de obra têm preços onerados e desonerados
+        (relatórios separados por UF); material é sempre NA.
+        """
+        default = self.GROUP_TYPE_SYSTEMS[group]
+
+        if default == "NA" or not type_system or type_system == "NA":
+            return default
+
+        return type_system
 
     def _store_values(
         self,

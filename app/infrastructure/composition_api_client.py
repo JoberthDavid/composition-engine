@@ -39,7 +39,7 @@ class CompositionApiClient:
         try:
             response = self.manifold_client.get(
                 "/api/integrations/"
-                "scraper/buscar-composicoes/",
+                "pricebook-engine/buscar-composicoes/",
                 params={
                     "generic_item__code__in": ",".join(
                         str(code)
@@ -76,7 +76,7 @@ class CompositionApiClient:
         return self._get_all_pages(
             path=(
                 "/api/integrations/"
-                "scraper/buscar-atividades-composicao/"
+                "pricebook-engine/buscar-atividades-composicao/"
             ),
             params=params,
         )
@@ -103,7 +103,7 @@ class CompositionApiClient:
         return self._get_all_pages(
             path=(
                 "/api/integrations/"
-                "scraper/buscar-transportes-composicao/"
+                "pricebook-engine/buscar-transportes-composicao/"
             ),
             params=params,
         )

@@ -13,7 +13,7 @@ from app.infrastructure.monetary_value_api_client import (
 
 VALUES_PATH = (
     "/api/integrations/"
-    "scraper/buscar-valores-monetarios/"
+    "pricebook-engine/buscar-valores-monetarios/"
 )
 
 

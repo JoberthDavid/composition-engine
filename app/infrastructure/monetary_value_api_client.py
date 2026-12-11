@@ -106,7 +106,7 @@ class MonetaryValueApiClient:
 
         response = self.manifold_client.get(
             "/api/integrations/"
-            "scraper/buscar-valores-monetarios/",
+            "pricebook-engine/buscar-valores-monetarios/",
             params=params,
         )
 

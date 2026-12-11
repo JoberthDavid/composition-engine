@@ -3,7 +3,7 @@ Gravação e reprodução das respostas do scraper para os testes de
 tests/recorded.
 
 Todas as consultas do composition-engine ao scraper passam por
-``ManifoldApiClient._request`` (rotas ``/api/integrations/scraper/<op>/``
+``ManifoldApiClient._request`` (rotas ``/api/integrations/pricebook-engine/<op>/``
 do gateway do manifold-api, que repassa o JSON do scraper sem alterá-lo).
 Os testes substituem esse método:
 
@@ -31,7 +31,7 @@ from app.infrastructure.manifold_api_client import ManifoldApiError
 
 DATA_DIR = Path(__file__).parent / "data"
 
-GATEWAY_PREFIX = "api/integrations/scraper/"
+GATEWAY_PREFIX = "api/integrations/pricebook-engine/"
 
 # Rota do scraper para cada operação cadastrada no gateway do Manifold
 # (ver manifold-api/configurar_composition_scraper.py). Os parâmetros

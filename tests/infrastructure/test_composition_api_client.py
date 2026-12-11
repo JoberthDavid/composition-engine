@@ -14,7 +14,7 @@ COMPOSITION_DATA_BASE = "2021-10-01"
 
 ACTIVITIES_PATH = (
     "/api/integrations/"
-    "scraper/buscar-atividades-composicao/"
+    "pricebook-engine/buscar-atividades-composicao/"
 )
 
 

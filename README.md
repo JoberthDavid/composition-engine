@@ -39,6 +39,20 @@ Cada consulta que o composition-engine faria ao gateway do manifold-api é feita
 
 O CI (`.github/workflows/ci.yml`) roda lint e todos os testes a cada push na `main` e em cada pull request.
 
+## Fatores de transporte
+
+`GET /compositions/{codigo}/transports` (escopo `composition:explosion`, mesmos
+parâmetros da explosão) resolve a árvore até as folhas e consolida os
+transportes de todos os níveis (seção F do analítico: grupos LN, RP, PV e FO;
+o tempo fixo TF já é uma composição da árvore e não entra).
+
+Cada linha é um item transportado (material ou produto de auxiliar) × um
+transporte, com `factor` em t por unidade da composição raiz:
+soma de `input_quantity × quantidade acumulada` de cada ocorrência. Como cada
+nível transporta só o que consome, nada é contado duas vezes.
+
+Momento de transporte (t·km) = fator × quantidade do serviço × distância.
+
 ## Ferramentas de análise
 
 `scripts/` reúne scripts manuais de depuração e análise de cálculo. Eles não fazem parte do serviço, não vão para a imagem Docker e consultam a API real. Rode da raiz do projeto, por exemplo:

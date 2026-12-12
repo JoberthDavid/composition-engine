@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.dependencies import (
@@ -27,6 +29,9 @@ from app.services.composition_calculation_service import (
 from app.services.composition_explosion import CompositionExplosion
 
 from app.api.security import require_scope
+
+# Fatores de transporte: t por unidade da composição raiz.
+SIX_PLACES = Decimal("0.000001")
 
 
 router = APIRouter(
@@ -280,5 +285,65 @@ def explode_composition(
                 "proprietary_item": item.proprietary_item,
             }
             for item in result.inputs
+        ],
+    }
+
+
+@router.get(
+    "/{composition_code}/transports",
+    dependencies=[
+        Depends(
+            require_scope("composition:explosion")
+        )
+    ],
+)
+def composition_transports(
+    composition_code: str,
+    explosion: CompositionExplosion = Depends(
+        get_composition_explosion,
+    ),
+):
+    """
+    Fatores de utilização dos transportes da composição, consolidados
+    de todos os níveis da árvore (auxiliares e tempos fixos incluídos).
+
+    Cada fator é a massa transportada, em t, por unidade da composição
+    raiz, para um item transportado (material ou produto de auxiliar)
+    e um transporte (tipo de via LN, RP, PV ou FO). Fator × quantidade
+    do serviço × distância = momento de transporte (t·km).
+    """
+    try:
+        tree, factors = explosion.transports(composition_code)
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc),
+        ) from exc
+
+    root = tree.root.composition
+
+    return {
+        "composition": {
+            "code": root.generic_item,
+            "description": root.generic_description,
+            "unit": root.unit,
+            "nodes": _count_nodes(tree.root),
+        },
+        "mass_unit": "t",
+        "transports": [
+            {
+                "item_code": item.item_code,
+                "item_description": item.item_description,
+                "item_unit": item.item_unit,
+                "item_group": item.item_group,
+                "via": item.via,
+                "transport_code": item.transport_code,
+                "transport_description": item.transport_description,
+                "transport_unit": item.transport_unit,
+                "factor": str(item.factor.quantize(SIX_PLACES)),
+                "occurrences": item.occurrences,
+            }
+            for item in factors
         ],
     }

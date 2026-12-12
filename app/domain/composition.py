@@ -18,7 +18,7 @@ class Composition:
         LN -> Transporte
         RP -> Transporte
         PV -> Transporte
-        FR -> Transporte
+        FO -> Transporte (ferroviário; FR é o nome antigo)
 
     Por isso, os filtros são disponibilizados através das propriedades
     fixed_time_inputs e transport_inputs.
@@ -188,7 +188,7 @@ class Composition:
             LN -> Transporte
             RP -> Transporte
             PV -> Transporte
-            FR -> Transporte
+            FO -> Transporte (ferroviário; FR é o nome antigo)
 
         O grupo TF é excluído desta propriedade porque representa
         uma referência recursiva para outra composição.
@@ -198,7 +198,7 @@ class Composition:
             LN
             RP
             PV
-            FR
+            FO (FR, nome antigo)
         """
 
         return [

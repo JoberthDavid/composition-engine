@@ -191,3 +191,93 @@ def test_explode_composition_propagates_unexpected_error(jwt_headers):
             get_composition_explosion,
             None,
         )
+
+def test_composition_transports_returns_factors_per_item_and_transport(jwt_headers):
+    from app.domain.transport_factor import TransportFactor
+
+    tree = create_explosion_result().root_node
+    explosion = Mock()
+    explosion.transports.return_value = (
+        tree,
+        [
+            TransportFactor(
+                item_code="M0082",
+                item_description="Areia média lavada",
+                item_unit="m³",
+                item_group="MA",
+                via="PV",
+                transport_code="5914389",
+                transport_description="Transporte com caminhão basculante de 10 m³ - rodovia pavimentada",
+                transport_unit="tkm",
+                factor=Decimal("1.2345678"),
+                occurrences=3,
+            )
+        ],
+    )
+
+    app.dependency_overrides[
+        get_composition_explosion
+    ] = lambda: explosion
+
+    try:
+        response = client.get(
+            "/compositions/4011209/transports",
+            params=EXPLOSION_PARAMS,
+            headers=jwt_headers(["composition:explosion"]),
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "composition": {
+                "code": "4011209",
+                "description": "Composição de teste",
+                "unit": "m3",
+                "nodes": 1,
+            },
+            "mass_unit": "t",
+            "transports": [
+                {
+                    "item_code": "M0082",
+                    "item_description": "Areia média lavada",
+                    "item_unit": "m³",
+                    "item_group": "MA",
+                    "via": "PV",
+                    "transport_code": "5914389",
+                    "transport_description": "Transporte com caminhão basculante de 10 m³ - rodovia pavimentada",
+                    "transport_unit": "tkm",
+                    "factor": "1.234568",
+                    "occurrences": 3,
+                }
+            ],
+        }
+        explosion.transports.assert_called_once_with("4011209")
+
+    finally:
+        app.dependency_overrides.pop(get_composition_explosion, None)
+
+
+def test_composition_transports_returns_404_and_requires_scope(jwt_headers):
+    explosion = Mock()
+    explosion.transports.side_effect = ValueError("Composition not found: 9999999")
+
+    app.dependency_overrides[
+        get_composition_explosion
+    ] = lambda: explosion
+
+    try:
+        response = client.get(
+            "/compositions/9999999/transports",
+            params=EXPLOSION_PARAMS,
+            headers=jwt_headers(["composition:explosion"]),
+        )
+        assert response.status_code == 404
+
+        forbidden = client.get(
+            "/compositions/9999999/transports",
+            params=EXPLOSION_PARAMS,
+            headers=jwt_headers(["composition:calculate"]),
+        )
+        assert forbidden.status_code == 403
+
+    finally:
+        app.dependency_overrides.pop(get_composition_explosion, None)

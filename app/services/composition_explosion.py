@@ -10,6 +10,11 @@ from app.services.composition_resolver import (
 from app.services.input_aggregator import (
     InputAggregator,
 )
+from app.services.transport_aggregator import (
+    TransportAggregator,
+)
+from app.domain.composition_tree import CompositionTree
+from app.domain.transport_factor import TransportFactor
 from app.domain.composition_operation_context import (
     CompositionOperationContext,
 )
@@ -89,3 +94,18 @@ class CompositionExplosion:
             compositions=compositions,
             inputs=inputs,
         )
+
+    def transports(
+        self,
+        code: str,
+    ) -> tuple[CompositionTree, list[TransportFactor]]:
+        """
+        Resolve a árvore até as folhas e consolida os transportes de
+        todos os níveis: um fator (t por unidade da raiz) por item
+        transportado e transporte.
+        """
+        tree = self.resolver.resolve_tree_optimized(
+            composition_code=code,
+        )
+
+        return tree, TransportAggregator().aggregate(tree)

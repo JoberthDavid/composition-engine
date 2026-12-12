@@ -15,7 +15,7 @@ class CompositionInput:
     - LN: Transporte
     - RP: Transporte
     - PV: Transporte
-    - FR: Transporte
+    - FO: Transporte ferroviário (FR: nome antigo, aceito)
 
     O campo `input_group` define a natureza do insumo.
     """
@@ -30,6 +30,8 @@ class CompositionInput:
         "LN",
         "RP",
         "PV",
+        # Ferroviário: o SICRO grava FO; FR fica por compatibilidade.
+        "FO",
         "FR",
     }
 
@@ -268,7 +270,7 @@ class CompositionInput:
         LN
         RP
         PV
-        FR
+        FO (FR, nome antigo)
 
         O grupo TF NÃO é considerado transporte nesta
         classificação porque, no motor de composição,

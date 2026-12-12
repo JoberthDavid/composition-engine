@@ -17,7 +17,11 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
-A porta 8001 é a que o manifold-api espera por padrão (`COMPOSITION_ENGINE_BASE_URL=http://localhost:8001`). A documentação interativa fica em `http://localhost:8001/docs`. Para produção, use o `Dockerfile`.
+A porta 8001 é a que o manifold-api espera por padrão (o endereço da integração `composition-engine` no admin do manifold-api). A documentação interativa fica em `http://localhost:8001/docs`.
+
+## Produção
+
+O Railway constrói o `Dockerfile` (`railway.json`) e o uvicorn escuta na porta da variável `PORT`. O deploy só entra no ar depois que `GET /health` responde. Variáveis: as mesmas do `.env.example`, com os endereços públicos do manifold-api. Passo a passo da estrutura toda: `docs/deploy.md` do manifold-api.
 
 ## Testes e lint
 

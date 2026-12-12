@@ -162,6 +162,16 @@ class CompositionCalculator:
         tree: CompositionTree,
     ) -> CompositionCalculationResult:
         """
+        Calcula toda a árvore e devolve o resultado da raiz.
+        """
+
+        return self.calculate_nodes(tree)[-1][1]
+
+    def calculate_nodes(
+        self,
+        tree: CompositionTree,
+    ) -> list[tuple[CompositionNode, CompositionCalculationResult]]:
+        """
         Calcula toda a árvore de composições.
 
         O percurso ocorre em pós-ordem:
@@ -174,6 +184,10 @@ class CompositionCalculator:
         """
 
         execution = CalculationExecution()
+
+        calculated: list[
+            tuple[CompositionNode, CompositionCalculationResult]
+        ] = []
 
         # Uma mesma composição pode aparecer várias vezes na árvore
         # (por exemplo, uma auxiliar usada por vários pais). O custo
@@ -230,9 +244,15 @@ class CompositionCalculator:
                 result=result,
             )
 
-        return execution.get_result(
-            node=tree.root,
+            calculated.append((node, result))
+
+        # Pós-ordem: a raiz é a última. O resultado dela é o da execução.
+        calculated[-1] = (
+            tree.root,
+            execution.get_result(node=tree.root),
         )
+
+        return calculated
 
     # ============================================================
     # CÁLCULO COMPLETO DE UM NÓ

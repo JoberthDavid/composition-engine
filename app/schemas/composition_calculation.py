@@ -98,3 +98,35 @@ class CompositionCalculationResponse(BaseModel):
     reference_base_date: date
     unit_cost: Decimal
     costs: CompositionCostSummaryResponse
+
+
+class ValuedInputResponse(BaseModel):
+    group: str
+    code: str
+    description: str
+    unit: str
+    quantity: Decimal
+    unit_price: Decimal | None
+    productive_quantity: Decimal | None
+    unproductive_quantity: Decimal | None
+    productive_price: Decimal | None
+    unproductive_price: Decimal | None
+    total_cost: Decimal
+
+
+class CompositionInputsResponse(BaseModel):
+    """
+    Insumos explodidos e valorizados, por unidade da composição.
+
+    unallocated_cost = unit_cost - inputs_cost: o FIC das composições da
+    árvore (fic_cost) mais os arredondamentos da marcha de cálculo.
+    """
+
+    composition_id: str
+    reference_base_date: date
+    monetary_base_date: date
+    unit_cost: Decimal
+    inputs_cost: Decimal
+    fic_cost: Decimal
+    unallocated_cost: Decimal
+    inputs: list[ValuedInputResponse]

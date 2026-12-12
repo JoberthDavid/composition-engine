@@ -11,10 +11,12 @@ from app.schemas.composition_calculation import (
     CompositionCostSummaryResponse,
     CompositionCalculationLinesResponse,
     CompositionCalculationResponse,
+    CompositionInputsResponse,
     CompositionReferenceLineResponse,
     EquipmentLineResponse,
     LaborLineResponse,
     MaterialLineResponse,
+    ValuedInputResponse,
 )
 from app.domain.composition_operation_context import (
     CompositionOperationContext,
@@ -164,6 +166,60 @@ def calculate_detail(
                 for item in result.composition_reference_items
             ],
         ),
+    )
+
+
+@router.post(
+    "/{composition_code}/inputs",
+    response_model=CompositionInputsResponse,
+    dependencies=[
+        Depends(
+            require_scope("composition:calculate")
+        )
+    ],
+)
+def value_inputs(
+    composition_code: str,
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    service: CompositionCalculationService = Depends(
+        create_composition_calculation_service,
+    ),
+) -> CompositionInputsResponse:
+    """
+    Insumos (EQ, MO, MA) explodidos até as filhas AX e TF e valorizados
+    com os preços da data-base monetária, por unidade da composição.
+    """
+
+    result = service.value_inputs(
+        composition_id=composition_code,
+    )
+
+    return CompositionInputsResponse(
+        composition_id=result.composition_code,
+        reference_base_date=context.reference_base_date,
+        monetary_base_date=context.monetary_base_date,
+        unit_cost=result.unit_cost,
+        inputs_cost=result.inputs_cost,
+        fic_cost=result.fic_cost,
+        unallocated_cost=result.unallocated_cost,
+        inputs=[
+            ValuedInputResponse(
+                group=item.group,
+                code=item.code,
+                description=item.description,
+                unit=item.unit,
+                quantity=item.quantity,
+                unit_price=item.unit_price,
+                productive_quantity=item.productive_quantity,
+                unproductive_quantity=item.unproductive_quantity,
+                productive_price=item.productive_price,
+                unproductive_price=item.unproductive_price,
+                total_cost=item.total_cost,
+            )
+            for item in result.inputs
+        ],
     )
 
 

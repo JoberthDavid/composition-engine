@@ -1,7 +1,18 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.exceptions import value_error_handler
 from app.api.router import router
+from app.api.security import warm_up_jwks_in_background
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Chaves do Manifold carregadas ao iniciar, e não no meio da primeira
+    # cadeia de chamadas (app/api/security.py).
+    warm_up_jwks_in_background()
+    yield
 
 
 app = FastAPI(
@@ -14,6 +25,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 app.add_exception_handler(

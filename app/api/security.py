@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import logging
+import threading
 import time
-from dataclasses import dataclass
 
 import jwt
 import requests
@@ -11,6 +12,8 @@ from jwt.algorithms import OKPAlgorithm
 
 from app.config import get_settings
 
+
+logger = logging.getLogger(__name__)
 
 bearer_scheme = HTTPBearer(
     scheme_name="ManifoldJWT",
@@ -24,19 +27,6 @@ bearer_scheme = HTTPBearer(
 
 class JwtAuthenticationError(Exception):
     """Erro interno de validação de autenticação JWT."""
-
-
-@dataclass(frozen=True)
-class CachedJwks:
-    """
-    JWKS obtido do Manifold e mantido temporariamente em memória.
-    """
-
-    keys: dict[str, object]
-    expires_at: float
-
-
-_jwks_cache: CachedJwks | None = None
 
 
 def _load_jwks() -> dict:
@@ -79,50 +69,101 @@ def _load_jwks() -> dict:
     return data
 
 
-def _get_jwks() -> dict:
+class JwksCache:
     """
-    Obtém o JWKS utilizando cache em memória.
+    Chaves públicas do Manifold (JWKS) em memória.
+
+    A busca do JWKS passa pelo próprio Manifold, que pode estar no meio da
+    cadeia que trouxe o token (manifold → composition-engine). Por isso:
+
+    - as chaves valem 24 h;
+    - kid desconhecido (chave nova gerada no admin do Manifold) força uma
+      nova busca, no máximo uma a cada 30 s;
+    - se a busca falhar e já houver chaves, elas continuam valendo e a
+      próxima tentativa fica para daqui a 60 s;
+    - vencido o prazo, uma thread busca e as outras seguem com as atuais;
+    - `warm_up()` busca ao iniciar a aplicação.
     """
 
-    global _jwks_cache
+    CACHE_TTL_SECONDS = 24 * 60 * 60
+    REFRESH_MIN_INTERVAL_SECONDS = 30
+    RETRY_SECONDS = 60
+    LOCK_TIMEOUT_SECONDS = 6
 
-    now = time.time()
+    def __init__(self, clock=time.monotonic) -> None:
+        self._clock = clock
+        self._keys: dict[str, dict] | None = None
+        self._expires_at = 0.0
+        self._last_forced: float | None = None
+        self._lock = threading.Lock()
 
-    if (
-        _jwks_cache is not None
-        and _jwks_cache.expires_at > now
-    ):
-        return {
-            "keys": [
-                {
-                    "kid": kid,
-                    **_jwk,
-                }
-                for kid, _jwk in _jwks_cache.keys.items()
-            ]
-        }
+    def get_key(self, kid: str) -> dict | None:
+        keys = self._keys
+        if keys is None or self._clock() >= self._expires_at:
+            keys = self._refresh(force=False)
+        if kid in keys:
+            return keys[kid]
+        return self._refresh(force=True).get(kid)
 
-    jwks = _load_jwks()
+    def warm_up(self) -> None:
+        try:
+            self._refresh(force=False)
+        except Exception as exc:  # noqa: BLE001 - sem Manifold no ar, fica para o primeiro token
+            logger.warning("JWKS não carregado ao iniciar (%s); nova tentativa no primeiro token.", exc)
 
-    parsed_keys: dict[str, object] = {}
+    def clear(self) -> None:
+        with self._lock:
+            self._keys = None
+            self._expires_at = 0.0
+            self._last_forced = None
 
-    for jwk in jwks["keys"]:
-        if not isinstance(jwk, dict):
-            continue
+    def _refresh(self, *, force: bool) -> dict[str, dict]:
+        if self._keys is None or force:
+            acquired = self._lock.acquire(timeout=self.LOCK_TIMEOUT_SECONDS)
+        else:
+            acquired = self._lock.acquire(blocking=False)
+        if not acquired:
+            if self._keys is None:
+                raise JwtAuthenticationError("Busca do JWKS em andamento demorou demais.")
+            return self._keys
+        try:
+            now = self._clock()
+            if self._keys is not None:
+                if not force and now < self._expires_at:
+                    return self._keys
+                recent = (
+                    self._last_forced is not None
+                    and now - self._last_forced < self.REFRESH_MIN_INTERVAL_SECONDS
+                )
+                if force and recent:
+                    return self._keys
+            if force:
+                self._last_forced = now
+            try:
+                jwks = _load_jwks()
+            except JwtAuthenticationError as exc:
+                if self._keys is None:
+                    raise
+                logger.warning("JWKS indisponível (%s); seguindo com as chaves em cache.", exc)
+                self._expires_at = now + self.RETRY_SECONDS
+                return self._keys
+            self._keys = {
+                jwk["kid"]: jwk
+                for jwk in jwks["keys"]
+                if isinstance(jwk, dict) and isinstance(jwk.get("kid"), str) and jwk["kid"]
+            }
+            self._expires_at = now + self.CACHE_TTL_SECONDS
+            return self._keys
+        finally:
+            self._lock.release()
 
-        kid = jwk.get("kid")
 
-        if not isinstance(kid, str) or not kid:
-            continue
+jwks_cache = JwksCache()
 
-        parsed_keys[kid] = jwk
 
-    _jwks_cache = CachedJwks(
-        keys=parsed_keys,
-        expires_at=now + 300,
-    )
-
-    return jwks
+def warm_up_jwks_in_background() -> None:
+    """Busca as chaves numa thread, sem atrasar o início da aplicação."""
+    threading.Thread(target=jwks_cache.warm_up, name="jwks-warm-up", daemon=True).start()
 
 
 def _get_token_header(token: str) -> dict:
@@ -168,16 +209,10 @@ def _get_jwk_for_token(token: str) -> dict:
 
     header = _get_token_header(token)
 
-    kid = header["kid"]
+    jwk = jwks_cache.get_key(header["kid"])
 
-    jwks = _get_jwks()
-
-    for jwk in jwks["keys"]:
-        if not isinstance(jwk, dict):
-            continue
-
-        if jwk.get("kid") == kid:
-            return jwk
+    if jwk is not None:
+        return jwk
 
     raise JwtAuthenticationError(
         "A chave pública do JWT não foi encontrada no JWKS."
@@ -402,6 +437,4 @@ def clear_jwks_cache() -> None:
     Útil principalmente para testes e rotação de chaves.
     """
 
-    global _jwks_cache
-
-    _jwks_cache = None
+    jwks_cache.clear()

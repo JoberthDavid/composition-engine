@@ -94,6 +94,7 @@ def calculate(
         reference_base_date=context.reference_base_date,
         unit_cost=result.composition_unit_cost,
         costs=_build_costs(result),
+        input_values_applied=service.applied_input_values(),
     )
 
 @router.post(
@@ -124,6 +125,7 @@ def calculate_detail(
         reference_base_date=context.reference_base_date,
         unit_cost=result.composition_unit_cost,
         costs=_build_costs(result),
+        input_values_applied=service.applied_input_values(),
         detail=CompositionCalculationLinesResponse(
             equipment=[
                 EquipmentLineResponse(
@@ -228,6 +230,7 @@ def value_inputs(
             )
             for item in result.inputs
         ],
+        input_values_applied=service.applied_input_values(),
     )
 
 

@@ -97,6 +97,8 @@ class CompositionCalculationDetailResponse(BaseModel):
     unit_cost: Decimal
     costs: CompositionCostSummaryResponse
     detail: CompositionCalculationLinesResponse
+    # Códigos com valor do orçamento no lugar do SICRO (UC-13).
+    input_values_applied: list[str] = []
 
 
 class CompositionCalculationResponse(BaseModel):
@@ -104,6 +106,8 @@ class CompositionCalculationResponse(BaseModel):
     reference_base_date: date
     unit_cost: Decimal
     costs: CompositionCostSummaryResponse
+    # Códigos com valor do orçamento no lugar do SICRO (UC-13).
+    input_values_applied: list[str] = []
 
 
 class ValuedInputResponse(BaseModel):
@@ -137,3 +141,5 @@ class CompositionInputsResponse(BaseModel):
     fit_cost: Decimal = Decimal("0")
     unallocated_cost: Decimal
     inputs: list[ValuedInputResponse]
+    # Códigos com valor do orçamento no lugar do SICRO (UC-13).
+    input_values_applied: list[str] = []

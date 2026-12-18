@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
+from app.domain.input_value import InputValue
+
 
 class CalculationContext:
     """
@@ -16,6 +18,7 @@ class CalculationContext:
         type_system: str | None = None,
         methodology: str | None = None,
         fit_percentage: Decimal = Decimal("0"),
+        input_values: list[InputValue] | tuple[InputValue, ...] = (),
     ) -> None:
 
         self.source_file_uf = source_file_uf
@@ -31,6 +34,27 @@ class CalculationContext:
         # composições da árvore; 0 quando o serviço não sofre interferência.
         self.fit_percentage = fit_percentage
 
+        # Valores de insumo do orçamento (UC-13): valem no lugar do SICRO.
+        self.input_values: dict[tuple[str, str | None], InputValue] = {
+            (item.code, item.classification or None): item
+            for item in input_values
+        }
+        # Códigos cujo valor do orçamento foi usado neste cálculo.
+        self.applied_input_values: set[str] = set()
+
+    def input_value(
+        self,
+        code: str,
+        classification: str | None,
+    ) -> InputValue | None:
+        """Valor do orçamento para o insumo: o da classificação pedida,
+        ou o que vale para qualquer classificação."""
+
+        return (
+            self.input_values.get((code, classification))
+            or self.input_values.get((code, None))
+        )
+
     def __repr__(
         self,
     ) -> str:
@@ -43,6 +67,7 @@ class CalculationContext:
             f"group='{self.group}', "
             f"type_system='{self.type_system}', "
             f"methodology='{self.methodology}', "
-            f"fit_percentage={self.fit_percentage}"
+            f"fit_percentage={self.fit_percentage}, "
+            f"input_values={len(self.input_values)}"
             ")"
         )

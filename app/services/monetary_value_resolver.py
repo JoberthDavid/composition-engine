@@ -193,7 +193,36 @@ class MonetaryValueResolver:
                 )
             )
 
-        return filtered_values[0]
+        selected = filtered_values[0]
+
+        # ========================================================
+        # VALOR DO ORÇAMENTO (UC-13)
+        # ========================================================
+        # O valor definido no orçamento substitui o do SICRO; unidade,
+        # grupo e classificação continuam os do SICRO.
+
+        budget_value = context.input_value(
+            code=str(code),
+            classification=selected.classification,
+        )
+
+        if budget_value is None:
+            return selected
+
+        context.applied_input_values.add(str(code))
+
+        return MonetaryValue(
+            id=selected.id,
+            generic_item=selected.generic_item,
+            monetary_value=budget_value.value,
+            unit=selected.unit,
+            classification=selected.classification,
+            group=selected.group,
+            type_system=selected.type_system,
+            source_file_id=selected.source_file_id,
+            source_file_uf=selected.source_file_uf,
+            source_file_data_base=selected.source_file_data_base,
+        )
 
     # ============================================================
     # CONSTRUÇÃO DOS CRITÉRIOS

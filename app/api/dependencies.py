@@ -2,7 +2,10 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
-from fastapi import Depends, Query
+from fastapi import Body, Depends, Query
+from pydantic import BaseModel, Field
+
+from app.domain.input_value import InputValue
 
 from app.composition_root import CompositionRoot
 from app.domain.calculation_context import CalculationContext
@@ -64,14 +67,31 @@ def get_composition_explosion(
     )
 
 
+class InputValueSchema(BaseModel):
+    """Valor de insumo do orçamento (UC-13): vale no lugar do SICRO."""
+
+    code: str = Field(min_length=1, max_length=20)
+    value: Decimal = Field(ge=0)
+    # Equipamento: PR (produtivo) ou IM (improdutivo); sem ela, qualquer.
+    classification: Literal["PR", "IM"] | None = None
+
+
+class CalculationBody(BaseModel):
+    input_values: list[InputValueSchema] = Field(default_factory=list, max_length=2000)
+
+
 def create_composition_calculation_service(
     context: CompositionOperationContext = Depends(
         get_composition_operation_context,
     ),
+    body: Annotated[CalculationBody | None, Body()] = None,
 ) -> CompositionCalculationService:
     """
     Constrói o serviço de cálculo a partir do contexto
     recebido pela API.
+
+    O corpo é opcional: input_values traz os valores de insumo definidos
+    no orçamento, que valem no lugar dos valores monetários do SICRO.
     """
 
     calculation_context = CalculationContext(
@@ -80,6 +100,10 @@ def create_composition_calculation_service(
         type_system=context.type_system,
         methodology=context.methodology,
         fit_percentage=context.fit_percentage,
+        input_values=[
+            InputValue(code=item.code, value=item.value, classification=item.classification)
+            for item in (body.input_values if body else [])
+        ],
     )
 
     root = CompositionRoot(

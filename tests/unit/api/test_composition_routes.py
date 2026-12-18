@@ -59,6 +59,10 @@ def create_test_app(
 
     app.include_router(router)
 
+    # Sem valores do orçamento, salvo quando o teste define.
+    if isinstance(service, Mock) and isinstance(service.applied_input_values.return_value, Mock):
+        service.applied_input_values.return_value = []
+
     app.dependency_overrides[
         create_composition_calculation_service
     ] = lambda: service
@@ -100,6 +104,7 @@ def test_calculate_returns_public_contract(jwt_headers) -> None:
         "reference_base_date": "2023-01-01",
         "unit_cost": "105890.00",
         "costs": EXPECTED_COSTS,
+        "input_values_applied": [],
     }
 
     service.calculate.assert_called_once_with(
@@ -207,6 +212,9 @@ class FakeCompositionCalculationService:
             composition_unit_cost=Decimal("800.00"),
         )
 
+    def applied_input_values(self) -> list[str]:
+        return []
+
 
 def test_calculate_calls_service_with_composition_id(jwt_headers) -> None:
     service = FakeCompositionCalculationService()
@@ -261,6 +269,7 @@ def test_calculate_returns_expected_response(jwt_headers) -> None:
         "reference_base_date": "2023-01-01",
         "unit_cost": "800.00",
         "costs": EXPECTED_COSTS,
+        "input_values_applied": [],
     }
 
 def test_calculate_rejects_missing_reference_base_date(jwt_headers) -> None:

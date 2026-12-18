@@ -45,6 +45,12 @@ class CompositionCalculationService:
         )
         self._calculation_context = calculation_context
 
+
+    def applied_input_values(self) -> list[str]:
+        """Códigos cujo valor do orçamento entrou no cálculo (UC-13)."""
+
+        return sorted(self._calculation_context.applied_input_values)
+
     def calculate(
         self,
         composition_id: str,

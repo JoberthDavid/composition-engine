@@ -99,6 +99,8 @@ class CompositionCalculationDetailResponse(BaseModel):
     detail: CompositionCalculationLinesResponse
     # Códigos com valor do orçamento no lugar do SICRO (UC-13).
     input_values_applied: list[str] = []
+    # Composições com estrutura do orçamento no lugar do SICRO (UC-13).
+    compositions_applied: list[str] = []
 
 
 class CompositionCalculationResponse(BaseModel):
@@ -108,6 +110,8 @@ class CompositionCalculationResponse(BaseModel):
     costs: CompositionCostSummaryResponse
     # Códigos com valor do orçamento no lugar do SICRO (UC-13).
     input_values_applied: list[str] = []
+    # Composições com estrutura do orçamento no lugar do SICRO (UC-13).
+    compositions_applied: list[str] = []
 
 
 class ValuedInputResponse(BaseModel):
@@ -143,3 +147,5 @@ class CompositionInputsResponse(BaseModel):
     inputs: list[ValuedInputResponse]
     # Códigos com valor do orçamento no lugar do SICRO (UC-13).
     input_values_applied: list[str] = []
+    # Composições com estrutura do orçamento no lugar do SICRO (UC-13).
+    compositions_applied: list[str] = []

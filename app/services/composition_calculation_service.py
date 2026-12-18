@@ -51,6 +51,12 @@ class CompositionCalculationService:
 
         return sorted(self._calculation_context.applied_input_values)
 
+    def applied_compositions(self) -> list[str]:
+        """Composições com estrutura do orçamento usadas (UC-13, passo 2)."""
+
+        repository = getattr(self._resolver, "repository", None)
+        return sorted(getattr(repository, "applied_overrides", set()))
+
     def calculate(
         self,
         composition_id: str,

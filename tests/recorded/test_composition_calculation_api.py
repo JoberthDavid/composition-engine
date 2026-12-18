@@ -42,4 +42,5 @@ def test_calculate_composition_0919013(jwt_headers) -> None:
             "fixed_time_cost": "0",
         },
         "input_values_applied": [],
+        "compositions_applied": [],
     }

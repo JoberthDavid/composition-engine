@@ -68,8 +68,11 @@ class CompositionRoot:
     def __init__(
         self,
         composition_data_base: str | None = None,
+        compositions: list | tuple = (),
     ) -> None:
         self.composition_data_base = composition_data_base
+        # Estruturas de composição do orçamento (UC-13, passo 2).
+        self.compositions = tuple(compositions)
 
     def create_composition_explosion(
         self,
@@ -157,6 +160,7 @@ class CompositionRoot:
             CompositionRepository(
                 api_client=composition_api_client,
                 composition_data_base=self.composition_data_base,
+                overrides=self.compositions,
             )
         )
 
@@ -166,6 +170,7 @@ class CompositionRoot:
                 composition_data_base=(
                     self.composition_data_base
                 ),
+                overrides=self.compositions,
             )
         )
 

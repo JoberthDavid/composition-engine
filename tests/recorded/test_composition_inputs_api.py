@@ -117,3 +117,58 @@ def test_valor_do_orcamento_invalido_e_recusado(jwt_headers) -> None:
         json={"input_values": [{"code": "M1335", "value": "-1"}]},
     )
     assert response.status_code == 422
+
+
+def _root_structure() -> dict:
+    """Estrutura SICRO da 0919013 (a mesma consulta gravada do cálculo)."""
+    from app.infrastructure.composition_api_client import CompositionApiClient
+
+    [data] = CompositionApiClient().get_compositions_by_codes(["0919013"], data_base="2023-01-01")
+    return data
+
+
+def test_estrutura_do_orcamento_substitui_a_do_sicro(jwt_headers) -> None:
+    client = TestClient(app)
+    original = _inputs(jwt_headers)
+    structure = _root_structure()
+    material = next(
+        item for key in ("materials", "workmen", "equipments") for item in structure.get(key, [])
+    )
+    material["input_quantity"] = str(Decimal(str(material["input_quantity"])) * 2)
+
+    response = client.post(
+        "/compositions/0919013/inputs",
+        headers=jwt_headers(["composition:calculate"]),
+        params=PARAMS,
+        json={"compositions": [structure]},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["compositions_applied"] == ["0919013"]
+    assert Decimal(body["unit_cost"]) > Decimal(original["unit_cost"])
+    quantity = {item["code"]: Decimal(item["quantity"]) for item in body["inputs"]}
+    before = {item["code"]: Decimal(item["quantity"]) for item in original["inputs"]}
+    assert quantity[material["generic_item"]] > before[material["generic_item"]]
+
+    calculated = client.post(
+        "/compositions/0919013/calculate",
+        headers=jwt_headers(["composition:calculate"]),
+        params=PARAMS,
+        json={"compositions": [structure]},
+    ).json()
+    assert calculated["unit_cost"] == body["unit_cost"]
+    assert calculated["compositions_applied"] == ["0919013"]
+
+
+def test_estrutura_do_orcamento_invalida_e_recusada(jwt_headers) -> None:
+    client = TestClient(app)
+    structure = _root_structure()
+    structure["production"] = "0"
+    response = client.post(
+        "/compositions/0919013/calculate",
+        headers=jwt_headers(["composition:calculate"]),
+        params=PARAMS,
+        json={"compositions": [structure]},
+    )
+    assert response.status_code == 422

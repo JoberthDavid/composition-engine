@@ -23,13 +23,21 @@ class CompositionRepository:
         self,
         api_client: CompositionApiClient,
         composition_data_base: str | None = None,
+        overrides: list[Composition] | tuple[Composition, ...] = (),
     ) -> None:
         self.api_client = api_client
 
         # Data-base da estrutura (analítico do mês) usada no cabeçalho.
         self.composition_data_base = composition_data_base
 
-        self._cache: dict[str, Composition] = {}
+        # Estruturas próprias do orçamento (UC-13, passo 2): valem no
+        # lugar das do SICRO e nunca são buscadas no pricebook.
+        self.overrides: dict[str, Composition] = {
+            str(composition.code): composition for composition in overrides
+        }
+        self.applied_overrides: set[str] = set()
+
+        self._cache: dict[str, Composition] = dict(self.overrides)
 
     def get_by_code(
         self,
@@ -44,6 +52,7 @@ class CompositionRepository:
         normalized_code = str(code)
 
         if normalized_code in self._cache:
+            self._mark(normalized_code)
             return self._cache[normalized_code]
 
         compositions = self._fetch([normalized_code])
@@ -123,6 +132,9 @@ class CompositionRepository:
                         str(composition.code)
                     ] = composition
 
+            for code in normalized_codes:
+                self._mark(code)
+
             return [
                 self._cache[code]
                 for code in normalized_codes
@@ -130,6 +142,10 @@ class CompositionRepository:
             ]
 
         return collect
+
+    def _mark(self, code: str) -> None:
+        if code in self.overrides:
+            self.applied_overrides.add(code)
 
     def _fetch(
         self,
@@ -162,9 +178,10 @@ class CompositionRepository:
 
     def clear_cache(self) -> None:
         """
-        Limpa o cache de composições.
+        Limpa o cache de composições (as estruturas do orçamento ficam).
         """
         self._cache.clear()
+        self._cache.update(self.overrides)
 
     @property
     def cache_size(self) -> int:

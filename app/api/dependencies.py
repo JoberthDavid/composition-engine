@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from fastapi import Body, Depends, Query
 from pydantic import BaseModel, Field
 
+from app.domain.composition import Composition
 from app.domain.input_value import InputValue
 
 from app.composition_root import CompositionRoot
@@ -76,8 +77,50 @@ class InputValueSchema(BaseModel):
     classification: Literal["PR", "IM"] | None = None
 
 
+_ITEM_GROUPS = Literal["EQ", "MO", "MA", "AX", "TF", "LN", "RP", "PV", "FO", "FR"]
+
+
+class CompositionItemSchema(BaseModel):
+    """Item de uma estrutura de composição do orçamento (UC-13, passo 2).
+
+    Mesmo formato do pricebook-engine: insumo (EQ, MO, MA), composição
+    auxiliar (AX), tempo fixo (TF) ou transporte (LN, RP, PV, FO).
+    """
+
+    id: int = 0
+    input_group: _ITEM_GROUPS
+    generic_item: str = Field(min_length=1, max_length=20)
+    generic_description: str = ""
+    unit: str = ""
+    input_quantity: Decimal = Field(ge=0)
+    # Equipamento: fração de utilização produtiva (0 a 1).
+    input_use: Decimal | None = Field(default=None, ge=0, le=1)
+    proprietary_item: str | None = None
+
+
+class CompositionStructureSchema(BaseModel):
+    """Estrutura de composição do orçamento: vale no lugar da do SICRO."""
+
+    id: int = 0
+    generic_item: str = Field(min_length=1, max_length=20)
+    composition_group: str = ""
+    generic_description: str = ""
+    unit: str = ""
+    fic: Decimal = Field(default=Decimal("0"), ge=0)
+    production: Decimal = Field(gt=0)
+    equipments: list[CompositionItemSchema] = Field(default_factory=list, max_length=500)
+    workmen: list[CompositionItemSchema] = Field(default_factory=list, max_length=500)
+    materials: list[CompositionItemSchema] = Field(default_factory=list, max_length=500)
+    activities: list[CompositionItemSchema] = Field(default_factory=list, max_length=500)
+    transports: list[CompositionItemSchema] = Field(default_factory=list, max_length=500)
+
+    def to_domain(self) -> Composition:
+        return Composition.from_api_data(self.model_dump())
+
+
 class CalculationBody(BaseModel):
     input_values: list[InputValueSchema] = Field(default_factory=list, max_length=2000)
+    compositions: list[CompositionStructureSchema] = Field(default_factory=list, max_length=200)
 
 
 def create_composition_calculation_service(
@@ -91,7 +134,9 @@ def create_composition_calculation_service(
     recebido pela API.
 
     O corpo é opcional: input_values traz os valores de insumo definidos
-    no orçamento, que valem no lugar dos valores monetários do SICRO.
+    no orçamento, que valem no lugar dos valores monetários do SICRO, e
+    compositions as estruturas de composição do orçamento, que valem no
+    lugar das do SICRO (na raiz e em qualquer ponto da árvore).
     """
 
     calculation_context = CalculationContext(
@@ -109,6 +154,11 @@ def create_composition_calculation_service(
     root = CompositionRoot(
         composition_data_base=(
             context.reference_base_date.isoformat()
+        ),
+        **(
+            {"compositions": [item.to_domain() for item in body.compositions]}
+            if body and body.compositions
+            else {}
         ),
     )
 

@@ -281,3 +281,58 @@ def test_composition_transports_returns_404_and_requires_scope(jwt_headers):
 
     finally:
         app.dependency_overrides.pop(get_composition_explosion, None)
+
+
+def test_composition_transports_post_uses_the_budget_structures(jwt_headers):
+    """UC-19, passo 3: o POST leva as estruturas do orçamento no corpo e a
+    explosão as usa no lugar das do SICRO (composição própria na raiz)."""
+    from app.api.dependencies import get_composition_explosion_with_structures
+
+    tree = create_explosion_result().root_node
+    explosion = Mock()
+    explosion.transports.return_value = (tree, [])
+    app.dependency_overrides[get_composition_explosion_with_structures] = lambda: explosion
+
+    try:
+        response = client.post(
+            "/compositions/PC-0001/transports",
+            params=EXPLOSION_PARAMS,
+            json={"compositions": []},
+            headers=jwt_headers(["composition:explosion"]),
+        )
+        assert response.status_code == 200
+        assert response.json()["transports"] == []
+        explosion.transports.assert_called_once_with("PC-0001")
+
+        forbidden = client.post(
+            "/compositions/PC-0001/transports",
+            params=EXPLOSION_PARAMS,
+            json={},
+            headers=jwt_headers(["composition:calculate"]),
+        )
+        assert forbidden.status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_composition_explosion_with_structures, None)
+
+
+def test_explosion_with_structures_passes_the_overrides_to_the_repositories():
+    from datetime import date
+
+    from app.api.dependencies import CalculationBody, get_composition_explosion_with_structures
+    from app.domain.composition_operation_context import CompositionOperationContext
+
+    context = CompositionOperationContext(
+        source_file_uf="SP",
+        type_system="ON",
+        methodology="SC",
+        monetary_base_date=date(2017, 1, 1),
+        reference_base_date=date(2017, 1, 1),
+    )
+    body = CalculationBody.model_validate(
+        {"compositions": [{"generic_item": "PC-0001", "unit": "m2", "production": "20"}]}
+    )
+
+    explosion = get_composition_explosion_with_structures(context, body)
+
+    assert set(explosion.resolver.repository.overrides) == {"PC-0001"}
+    assert set(explosion.resolver.optimized_repository.overrides) == {"PC-0001"}

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.api.dependencies import (
     create_composition_calculation_service,
     get_composition_explosion,
+    get_composition_explosion_with_structures,
     get_composition_operation_context,
 )
 from app.api.schemas import CompositionExplosionResponse
@@ -298,20 +299,7 @@ def explode_composition(
     }
 
 
-@router.get(
-    "/{composition_code}/transports",
-    dependencies=[
-        Depends(
-            require_scope("composition:explosion")
-        )
-    ],
-)
-def composition_transports(
-    composition_code: str,
-    explosion: CompositionExplosion = Depends(
-        get_composition_explosion,
-    ),
-):
+def _transports_response(composition_code: str, explosion: CompositionExplosion) -> dict:
     """
     Fatores de utilização dos transportes da composição, consolidados
     de todos os níveis da árvore (auxiliares e tempos fixos incluídos).
@@ -356,3 +344,43 @@ def composition_transports(
             for item in factors
         ],
     }
+
+
+@router.get(
+    "/{composition_code}/transports",
+    dependencies=[
+        Depends(
+            require_scope("composition:explosion")
+        )
+    ],
+)
+def composition_transports(
+    composition_code: str,
+    explosion: CompositionExplosion = Depends(
+        get_composition_explosion,
+    ),
+):
+    """Fatores de transporte da composição do SICRO."""
+    return _transports_response(composition_code, explosion)
+
+
+@router.post(
+    "/{composition_code}/transports",
+    dependencies=[
+        Depends(
+            require_scope("composition:explosion")
+        )
+    ],
+)
+def composition_transports_with_structures(
+    composition_code: str,
+    explosion: CompositionExplosion = Depends(
+        get_composition_explosion_with_structures,
+    ),
+):
+    """
+    Fatores de transporte com as estruturas do orçamento no corpo
+    (compositions, como no cálculo): estruturas alteradas no orçamento e
+    composições próprias, que o SICRO não tem.
+    """
+    return _transports_response(composition_code, explosion)

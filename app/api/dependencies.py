@@ -184,3 +184,30 @@ def create_composition_calculation_service(
     return root.create_composition_calculation(
         calculation_context=calculation_context,
     )
+
+
+def get_composition_explosion_with_structures(
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    body: Annotated[CalculationBody | None, Body()] = None,
+) -> CompositionExplosion:
+    """
+    Explosão com as estruturas de composição do orçamento (UC-13, passo 2,
+    e composições próprias, UC-19) no lugar das do SICRO, na raiz e em
+    qualquer ponto da árvore. input_values não muda a explosão.
+    """
+    root = CompositionRoot(
+        composition_data_base=(
+            context.reference_base_date.isoformat()
+        ),
+        **(
+            {"compositions": [item.to_domain() for item in body.compositions]}
+            if body and body.compositions
+            else {}
+        ),
+    )
+
+    return root.create_composition_explosion(
+        context=context,
+    )

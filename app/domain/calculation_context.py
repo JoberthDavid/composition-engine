@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 
 class CalculationContext:
@@ -14,6 +15,7 @@ class CalculationContext:
         group: str | None = None,
         type_system: str | None = None,
         methodology: str | None = None,
+        fit_percentage: Decimal = Decimal("0"),
     ) -> None:
 
         self.source_file_uf = source_file_uf
@@ -23,6 +25,11 @@ class CalculationContext:
         self.group = group
         self.type_system = type_system
         self.methodology = methodology
+
+        # FIT (fator de interferência do tráfego) do orçamento, em fração
+        # (0.0193 = 1,93%). Vem do budget-engine e vale para todas as
+        # composições da árvore; 0 quando o serviço não sofre interferência.
+        self.fit_percentage = fit_percentage
 
     def __repr__(
         self,
@@ -35,6 +42,7 @@ class CalculationContext:
             f"classification='{self.classification}', "
             f"group='{self.group}', "
             f"type_system='{self.type_system}', "
-            f"methodology='{self.methodology}'"
+            f"methodology='{self.methodology}', "
+            f"fit_percentage={self.fit_percentage}"
             ")"
         )

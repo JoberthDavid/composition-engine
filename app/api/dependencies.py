@@ -1,7 +1,8 @@
 from __future__ import annotations
 from datetime import date
-from typing import Literal
-from fastapi import Depends
+from decimal import Decimal
+from typing import Annotated, Literal
+from fastapi import Depends, Query
 
 from app.composition_root import CompositionRoot
 from app.domain.calculation_context import CalculationContext
@@ -21,13 +22,15 @@ def get_composition_operation_context(
     methodology: Literal["SC", "SN"],
     monetary_base_date: date,
     reference_base_date: date,
+    fit_percentage: Annotated[Decimal, Query(ge=0, le=1)] = Decimal("0"),
 ) -> CompositionOperationContext:
     """
     Constrói o contexto da operação a partir dos parâmetros
     recebidos pela API.
 
-    Os cinco parâmetros são recebidos pelo FastAPI como
-    query parameters.
+    Os parâmetros são recebidos pelo FastAPI como query parameters.
+    fit_percentage (FIT do orçamento, em fração) é opcional: sem ele, o
+    cálculo é o de referência do SICRO, sem interferência do tráfego.
     """
     return CompositionOperationContext(
         source_file_uf=source_file_uf,
@@ -35,6 +38,7 @@ def get_composition_operation_context(
         methodology=methodology,
         monetary_base_date=monetary_base_date,
         reference_base_date=reference_base_date,
+        fit_percentage=fit_percentage,
     )
 
 def get_composition_explosion(
@@ -75,6 +79,7 @@ def create_composition_calculation_service(
         source_file_data_base=context.monetary_base_date,
         type_system=context.type_system,
         methodology=context.methodology,
+        fit_percentage=context.fit_percentage,
     )
 
     root = CompositionRoot(

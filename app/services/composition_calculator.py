@@ -62,7 +62,7 @@ class CompositionCalculator:
         1. Equipamentos
         2. Mão de obra
         3. Custo operacional
-        4. FIC
+        4. FIC e FIT
         5. Materiais
         6. Atividades auxiliares
         7. Tempos fixos
@@ -335,13 +335,26 @@ class CompositionCalculator:
         )
 
         # ========================================================
-        # 6. CUSTO OPERACIONAL UNITÁRIO COM FIC
+        # 5.1 FIT
+        # ========================================================
+
+        # Interferência do tráfego: como o FIC, incide sobre o custo
+        # unitário de execução. O percentual é do orçamento (contexto) e
+        # vale para todas as composições da árvore.
+        fit_cost = self.round_4(
+            operational_unit_without_fic
+            * self.calculation_context.fit_percentage
+        )
+
+        # ========================================================
+        # 6. CUSTO OPERACIONAL UNITÁRIO COM FIC E FIT
         # ========================================================
 
         operational_unit = (
             self.round_4(
                 operational_unit_without_fic
                 + fic_cost
+                + fit_cost
             )
         )
 
@@ -426,6 +439,8 @@ class CompositionCalculator:
             equipment_cost=equipment_cost,
             labor_cost=labor_cost,
             fic_cost=fic_cost,
+            fit_cost=fit_cost,
+            fit_percentage=self.calculation_context.fit_percentage,
             execution_hourly_cost=operational_base,
             execution_unit_cost=operational_unit_without_fic,
             operational_total=operational_total,

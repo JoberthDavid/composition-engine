@@ -51,8 +51,9 @@ def _build_input(
     )
 
 
-def _build_calculator() -> CompositionCalculator:
+def _build_calculator(fit_percentage: str = "0") -> CompositionCalculator:
     calculation_context = MagicMock()
+    calculation_context.fit_percentage = Decimal(fit_percentage)
 
     equipment_calculator = MagicMock()
     labor_calculator = MagicMock()
@@ -555,3 +556,56 @@ def test_calculate_preserves_fixed_time_reference_detail() -> None:
     assert reference_item.quantity == Decimal("3")
     assert reference_item.child_unit_cost == Decimal("10")
     assert reference_item.line_cost == Decimal("30")
+
+
+def test_calculate_adds_fit_cost_over_execution_cost_in_every_node() -> None:
+    """
+    O FIT do orçamento incide, como o FIC, sobre o custo unitário de
+    execução de cada composição da árvore (a filha AX também):
+
+        filha: execução 10, FIT 2%  -> 10,20
+        pai:   execução 40, FIC 5   -> 40 + 5 + 0,80 + AX 2 × 10,20
+    """
+
+    calculator = _build_calculator(fit_percentage="0.02")
+
+    _configure_zero_cost_calculators(calculator)
+
+    root = CompositionNode(composition=_build_composition(code="0919001"))
+    child = CompositionNode(
+        composition=_build_composition(code="0919002"),
+        reference_input=_build_input(input_group="AX", code="0919002", quantity="2"),
+    )
+    root.add_child(child)
+
+    calculator.operational_cost_calculator.calculate_total.side_effect = [
+        Decimal("10"),
+        Decimal("40"),
+    ]
+    calculator.operational_cost_calculator.calculate_unit.side_effect = [
+        Decimal("10"),
+        Decimal("40"),
+    ]
+    calculator.fic_calculator.calculate.side_effect = [Decimal("0"), Decimal("5")]
+
+    result = calculator.calculate(CompositionTree(root=root))
+
+    assert result.fit_percentage == Decimal("0.02")
+    assert result.fit_cost == Decimal("0.80")
+    assert result.operational_unit == Decimal("45.80")
+    assert result.composition_reference_items[0].child_unit_cost == Decimal("10.20")
+    assert result.composition_unit_cost == Decimal("66.20")
+
+
+def test_calculate_without_fit_keeps_reference_cost() -> None:
+    calculator = _build_calculator()
+
+    _configure_zero_cost_calculators(calculator)
+    calculator.operational_cost_calculator.calculate_unit.return_value = Decimal("40")
+
+    result = calculator.calculate(
+        CompositionTree(root=CompositionNode(composition=_build_composition()))
+    )
+
+    assert result.fit_cost == Decimal("0")
+    assert result.operational_unit == Decimal("40")

@@ -220,3 +220,27 @@ def test_factory_passes_methodology_to_calculation_context(
         captured["context"].methodology
         == "SC"
     )
+
+
+def test_factory_passes_fit_percentage_to_calculation_context(
+    monkeypatch,
+) -> None:
+    from decimal import Decimal
+
+    captured = {}
+
+    class FakeRoot:
+        def __init__(self, composition_data_base) -> None:
+            pass
+
+        def create_composition_calculation(self, calculation_context):
+            captured["context"] = calculation_context
+            return object()
+
+    monkeypatch.setattr("app.api.dependencies.CompositionRoot", FakeRoot)
+
+    request = _build_request().model_copy(update={"fit_percentage": Decimal("0.0193")})
+    create_composition_calculation_service(request)
+
+    assert captured["context"].fit_percentage == Decimal("0.0193")
+

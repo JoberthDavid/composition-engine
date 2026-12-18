@@ -25,6 +25,8 @@ COST_ATTRS = {
     "execution_unit_cost": Decimal("49.6048"),
     "fic_percentage": Decimal("0.02240"),
     "fic_cost": Decimal("1.1111"),
+    "fit_percentage": Decimal("0"),
+    "fit_cost": Decimal("0.0000"),
     "operational_unit": Decimal("50.7159"),
     "operational_total": Decimal("20.2864"),
     "materials_cost": Decimal("0"),
@@ -40,6 +42,8 @@ EXPECTED_COSTS = {
     "execution_unit_cost": "49.6048",
     "fic_percentage": "0.02240",
     "fic_cost": "1.1111",
+    "fit_percentage": "0",
+    "fit_cost": "0.0000",
     "operational_unit_cost": "50.7159",
     "operational_total": "20.2864",
     "materials_cost": "0",
@@ -512,3 +516,31 @@ def test_calculate_detail_returns_composition_references(
     service.calculate.assert_called_once_with(
         composition_id="0919013",
     )
+
+
+def test_calculate_validates_fit_percentage(jwt_headers) -> None:
+    """FIT em fração: aceita 0,0193; recusa negativo e acima de 1 (100%)."""
+
+    service = Mock()
+    service.calculate.return_value = Mock(
+        composition_code="0919013",
+        **COST_ATTRS,
+        composition_unit_cost=Decimal("105890.00"),
+    )
+    client = TestClient(create_test_app(service))
+    params = {
+        "source_file_uf": "DF",
+        "type_system": "ON",
+        "methodology": "SC",
+        "monetary_base_date": "2023-01-01",
+        "reference_base_date": "2023-01-01",
+    }
+    headers = jwt_headers(["composition:calculate"])
+
+    for value, status in (("0.0193", 200), ("-0.01", 422), ("1.5", 422)):
+        response = client.post(
+            "/compositions/0919013/calculate",
+            headers=headers,
+            params={**params, "fit_percentage": value},
+        )
+        assert response.status_code == status, value

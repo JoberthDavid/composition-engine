@@ -27,6 +27,8 @@ class CompositionCalculationResult:
         equipment_cost: Decimal = Decimal("0"),
         labor_cost: Decimal = Decimal("0"),
         fic_cost: Decimal = Decimal("0"),
+        fit_cost: Decimal = Decimal("0"),
+        fit_percentage: Decimal = Decimal("0"),
         execution_hourly_cost: Decimal = Decimal("0"),
         execution_unit_cost: Decimal = Decimal("0"),
         operational_total: Decimal = Decimal("0"),
@@ -76,9 +78,9 @@ class CompositionCalculationResult:
                 operational_unit × produção
 
         operational_unit:
-            Custo operacional unitário, com FIC:
+            Custo operacional unitário, com FIC e FIT:
 
-                execution_unit_cost + fic_cost
+                execution_unit_cost + fic_cost + fit_cost
 
         materials_cost:
             Soma dos custos de materiais.
@@ -124,6 +126,12 @@ class CompositionCalculationResult:
         # ========================================================
 
         self.fic_cost = fic_cost
+
+        # FIT (interferência do tráfego): execution_unit_cost × FIT do
+        # orçamento.
+        self.fit_cost = fit_cost
+
+        self.fit_percentage = fit_percentage
 
         # ========================================================
         # 3.1 EXECUÇÃO (ANTES DO FIC)

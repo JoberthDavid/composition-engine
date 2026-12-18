@@ -56,6 +56,8 @@ def _build_costs(result) -> CompositionCostSummaryResponse:
         execution_unit_cost=result.execution_unit_cost,
         fic_percentage=result.fic_percentage,
         fic_cost=result.fic_cost,
+        fit_percentage=result.fit_percentage,
+        fit_cost=result.fit_cost,
         operational_unit_cost=result.operational_unit,
         operational_total=result.operational_total,
         materials_cost=result.materials_cost,
@@ -208,6 +210,7 @@ def value_inputs(
         unit_cost=result.unit_cost,
         inputs_cost=result.inputs_cost,
         fic_cost=result.fic_cost,
+        fit_cost=result.fit_cost,
         unallocated_cost=result.unallocated_cost,
         inputs=[
             ValuedInputResponse(

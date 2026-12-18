@@ -31,7 +31,7 @@ class CompositionInputsValuation:
     Insumos valorizados de uma composição.
 
     inputs_cost é a soma dos insumos. A diferença para o custo unitário
-    (unallocated_cost) é o FIC de cada composição da árvore (fic_cost),
+    (unallocated_cost) é o FIC e o FIT de cada composição da árvore,
     que incide sobre o custo de execução e não pertence a um insumo,
     mais os arredondamentos da marcha de cálculo. Transportes (LN, RP,
     PV, FR) não entram no custo unitário.
@@ -41,5 +41,8 @@ class CompositionInputsValuation:
     unit_cost: Decimal
     inputs_cost: Decimal
     fic_cost: Decimal
+    # FIT de cada composição da árvore, por unidade da raiz (como o FIC,
+    # fica fora dos insumos).
+    fit_cost: Decimal
     unallocated_cost: Decimal
     inputs: tuple[ValuedInput, ...]

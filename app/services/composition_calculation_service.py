@@ -70,7 +70,7 @@ class CompositionCalculationService:
 
         Usa a mesma árvore e os mesmos preços do cálculo, que também é
         executado para informar o custo unitário e a parcela que não
-        pertence a nenhum insumo (FIC e arredondamentos).
+        pertence a nenhum insumo (FIC, FIT e arredondamentos).
         """
 
         composition_tree = self._load_tree(composition_id)
@@ -85,6 +85,14 @@ class CompositionCalculationService:
         fic_cost = sum(
             (
                 node_result.fic_cost * node.accumulated_quantity
+                for node, node_result in calculated
+            ),
+            Decimal("0"),
+        ).quantize(SIX_PLACES)
+
+        fit_cost = sum(
+            (
+                node_result.fit_cost * node.accumulated_quantity
                 for node, node_result in calculated
             ),
             Decimal("0"),
@@ -174,6 +182,7 @@ class CompositionCalculationService:
             unit_cost=result.composition_unit_cost,
             inputs_cost=inputs_cost,
             fic_cost=fic_cost,
+            fit_cost=fit_cost,
             unallocated_cost=result.composition_unit_cost - inputs_cost,
             inputs=tuple(inputs),
         )

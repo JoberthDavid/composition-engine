@@ -259,3 +259,27 @@ def test_resolver_receives_correct_context() -> None:
     )
 
     assert resolver.last_context is context
+
+def test_labor_substituted_by_quotation_shows_the_substitute() -> None:
+    """Cotações: o orçamento troca o P0001 por um insumo novo; a linha
+    mostra o código e a descrição dele, com a quantidade da composição."""
+
+    from app.domain.input_value import InputValue
+
+    context = CalculationContext(
+        input_values=[
+            InputValue(
+                code="P0001",
+                value=Decimal("30"),
+                substitute_code="COT-MO-1",
+                substitute_description="Servente cotado",
+            )
+        ],
+    )
+    calculator, _, _ = create_calculator(monetary_value=Decimal("30"), context=context)
+
+    line = calculator.calculate_detail(labor=create_labor(quantity=Decimal("2")))
+
+    assert (line.code, line.description) == ("COT-MO-1", "Servente cotado")
+    assert line.line_cost == Decimal("60")
+    assert context.display("P0002", "Outro") == ("P0002", "Outro")

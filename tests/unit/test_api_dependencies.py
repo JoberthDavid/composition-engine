@@ -270,12 +270,14 @@ def test_factory_passes_budget_input_values_to_calculation_context(
             "input_values": [
                 {"code": "M1335", "value": "95.5"},
                 {"code": "E9155", "value": "120", "classification": "PR"},
+                {"code": "P9824", "value": "30", "substitute_code": "COT-1", "substitute_description": "Servente cotado"},
             ]
         }
     )
     create_composition_calculation_service(_build_request(), body)
 
     context = captured["context"]
+    assert context.display("P9824", "Servente") == ("COT-1", "Servente cotado")
     assert context.input_value("M1335", "CU").value == Decimal("95.5")
     assert context.input_value("E9155", "PR").value == Decimal("120")
     assert context.input_value("E9155", "IM") is None

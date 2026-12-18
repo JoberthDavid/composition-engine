@@ -55,6 +55,15 @@ class CalculationContext:
             or self.input_values.get((code, None))
         )
 
+    def display(self, code: str, description: str) -> tuple[str, str]:
+        """Código e descrição da linha: os do substituto (Cotações), se o
+        orçamento trocou o insumo; senão, os da composição."""
+
+        for (item_code, _), item in self.input_values.items():
+            if item_code == code and item.substitute_code:
+                return item.substitute_code, item.substitute_description or description
+        return code, description
+
     def __repr__(
         self,
     ) -> str:

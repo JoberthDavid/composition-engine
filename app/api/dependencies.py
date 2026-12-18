@@ -79,6 +79,9 @@ class InputValueSchema(BaseModel):
     own: bool = False
     group: Literal["EQ", "MO", "MA"] | None = None
     unit: str | None = Field(default=None, max_length=30)
+    # Cotações: código e descrição do insumo que substitui o do SICRO.
+    substitute_code: str | None = Field(default=None, max_length=20)
+    substitute_description: str | None = Field(default=None, max_length=250)
 
     @model_validator(mode="after")
     def _own_is_complete(self) -> "InputValueSchema":
@@ -165,6 +168,8 @@ def create_composition_calculation_service(
                 own=item.own,
                 group=item.group,
                 unit=item.unit,
+                substitute_code=item.substitute_code,
+                substitute_description=item.substitute_description,
             )
             for item in (body.input_values if body else [])
         ],

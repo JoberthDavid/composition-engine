@@ -83,9 +83,14 @@ class LaborCalculator:
             * monetary_value.monetary_value
         )
 
+        display = self.calculation_context.display(
+            str(labor.generic_item),
+            labor.generic_description,
+        )
+
         return LaborLineResult(
-            code=labor.generic_item,
-            description=labor.generic_description,
+            code=display[0],
+            description=display[1],
             unit=labor.unit,
             quantity=labor.input_quantity,
             monetary_value=monetary_value.monetary_value,

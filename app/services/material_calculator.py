@@ -83,9 +83,14 @@ class MaterialCalculator:
             * monetary_value.monetary_value
         )
 
+        display = self.calculation_context.display(
+            str(material.generic_item),
+            material.generic_description,
+        )
+
         return MaterialLineResult(
-            code=material.generic_item,
-            description=material.generic_description,
+            code=display[0],
+            description=display[1],
             unit=material.unit,
             quantity=material.input_quantity,
             monetary_value=monetary_value.monetary_value,

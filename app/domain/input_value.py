@@ -24,3 +24,9 @@ class InputValue:
     own: bool = False
     group: str | None = None
     unit: str | None = None
+    # Cotações: insumo novo que substitui o do SICRO em todo o orçamento.
+    # O valor vale no lugar do SICRO (como acima) e a linha mostra o
+    # código e a descrição do substituto; quantidade e unidade continuam
+    # as da composição.
+    substitute_code: str | None = None
+    substitute_description: str | None = None

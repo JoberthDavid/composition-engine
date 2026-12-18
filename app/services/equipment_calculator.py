@@ -146,9 +146,14 @@ class EquipmentCalculator:
             )
         )
 
+        display = self.calculation_context.display(
+            str(equipment.generic_item),
+            equipment.generic_description,
+        )
+
         return EquipmentLineResult(
-            code=equipment.generic_item,
-            description=equipment.generic_description,
+            code=display[0],
+            description=display[1],
             unit=equipment.unit,
             quantity=equipment.input_quantity,
             input_use=equipment.input_use,

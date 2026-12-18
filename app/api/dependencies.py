@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from fastapi import Body, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.domain.composition import Composition
 from app.domain.input_value import InputValue
@@ -75,6 +75,18 @@ class InputValueSchema(BaseModel):
     value: Decimal = Field(ge=0)
     # Equipamento: PR (produtivo) ou IM (improdutivo); sem ela, qualquer.
     classification: Literal["PR", "IM"] | None = None
+    # UC-19: insumo próprio, fora do SICRO: grupo e unidade obrigatórios.
+    own: bool = False
+    group: Literal["EQ", "MO", "MA"] | None = None
+    unit: str | None = Field(default=None, max_length=30)
+
+    @model_validator(mode="after")
+    def _own_is_complete(self) -> "InputValueSchema":
+        if self.own and (not self.group or not self.unit):
+            raise ValueError("Insumo próprio precisa de grupo e unidade.")
+        if self.own and self.group == "EQ" and not self.classification:
+            raise ValueError("Equipamento próprio precisa da classificação (PR ou IM).")
+        return self
 
 
 _ITEM_GROUPS = Literal["EQ", "MO", "MA", "AX", "TF", "LN", "RP", "PV", "FO", "FR"]
@@ -146,7 +158,14 @@ def create_composition_calculation_service(
         methodology=context.methodology,
         fit_percentage=context.fit_percentage,
         input_values=[
-            InputValue(code=item.code, value=item.value, classification=item.classification)
+            InputValue(
+                code=item.code,
+                value=item.value,
+                classification=item.classification,
+                own=item.own,
+                group=item.group,
+                unit=item.unit,
+            )
             for item in (body.input_values if body else [])
         ],
     )

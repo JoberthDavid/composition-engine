@@ -296,3 +296,22 @@ def test_factory_without_body_has_no_input_values(monkeypatch) -> None:
     create_composition_calculation_service(_build_request())
 
     assert captured["context"].input_values == {}
+
+
+def test_own_input_value_needs_group_and_unit() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.api.dependencies import CalculationBody
+
+    with pytest.raises(ValidationError):
+        CalculationBody.model_validate({"input_values": [{"code": "PM-0001", "value": "1", "own": True}]})
+    with pytest.raises(ValidationError):
+        CalculationBody.model_validate(
+            {"input_values": [{"code": "PE-0001", "value": "1", "own": True, "group": "EQ", "unit": "h"}]}
+        )
+    body = CalculationBody.model_validate(
+        {"input_values": [{"code": "PM-0001", "value": "1", "own": True, "group": "MA", "unit": "kg"}]}
+    )
+    assert body.input_values[0].own is True
+

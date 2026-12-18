@@ -128,6 +128,28 @@ class MonetaryValueResolver:
         """
 
         # ========================================================
+        # INSUMO PRÓPRIO (UC-19)
+        # ========================================================
+        # Código fora do SICRO, com grupo e unidade vindos do orçamento:
+        # não consulta o pricebook-engine.
+
+        own = context.input_value(code=str(code), classification=classification)
+
+        if own is not None and own.own:
+            context.applied_input_values.add(str(code))
+            return MonetaryValue(
+                id=0,
+                generic_item=str(code),
+                monetary_value=own.value,
+                unit=own.unit or "",
+                classification=own.classification or classification or "",
+                group=own.group or group or "",
+                type_system=type_system or context.type_system or "",
+                source_file_uf=context.source_file_uf,
+                source_file_data_base=context.source_file_data_base,
+            )
+
+        # ========================================================
         # OBTÉM OS VALORES DISPONÍVEIS
         # ========================================================
 

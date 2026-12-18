@@ -71,3 +71,27 @@ def test_equipment_budget_value_only_for_its_classification(resolver):
     context = _context(InputValue(code="E9155", value=Decimal("180"), classification="PR"))
     assert resolver.resolve("E9155", context, classification="PR").monetary_value == Decimal("180")
     assert resolver.resolve("E9155", context, classification="IM").monetary_value == Decimal("50.0000")
+
+
+# UC-19: insumo próprio, fora do SICRO.
+
+
+def test_own_material_without_sicro_uses_budget_data(resolver):
+    context = _context(InputValue(code="PM-0001", value=Decimal("12.5"), own=True, group="MA", unit="kg"))
+    value = resolver.resolve("PM-0001", context, type_system="NA")
+    assert (value.monetary_value, value.unit, value.group) == (Decimal("12.5"), "kg", "MA")
+    assert context.applied_input_values == {"PM-0001"}
+
+
+def test_own_equipment_by_classification(resolver):
+    context = _context(
+        InputValue(code="PE-0001", value=Decimal("150"), classification="PR", own=True, group="EQ", unit="h"),
+        InputValue(code="PE-0001", value=Decimal("40"), classification="IM", own=True, group="EQ", unit="h"),
+    )
+    assert resolver.resolve("PE-0001", context, classification="PR").monetary_value == Decimal("150")
+    assert resolver.resolve("PE-0001", context, classification="IM").monetary_value == Decimal("40")
+
+
+def test_unknown_code_without_own_value_still_fails(resolver):
+    with pytest.raises(ValueError):
+        resolver.resolve("PM-0002", _context(), type_system="NA")

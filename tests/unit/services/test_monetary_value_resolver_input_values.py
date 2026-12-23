@@ -95,3 +95,24 @@ def test_own_equipment_by_classification(resolver):
 def test_unknown_code_without_own_value_still_fails(resolver):
     with pytest.raises(ValueError):
         resolver.resolve("PM-0002", _context(), type_system="NA")
+
+
+# Cotações: item do SICRO substituído que não tem preço no SICRO da UF/data-base.
+
+
+def test_substitute_without_sicro_price_uses_budget_group_and_unit(resolver):
+    context = _context(InputValue(code="M1943", value=Decimal("3100.5"), group="MA", unit="t",
+                                  substitute_code="CT-MA-001", substitute_description="CAP (ANP)"))
+    value = resolver.resolve("M1943", context, type_system="NA")
+    assert (value.monetary_value, value.unit, value.group) == (Decimal("3100.5"), "t", "MA")
+    assert context.applied_input_values == {"M1943"}
+
+
+def test_substitute_with_sicro_price_keeps_sicro_unit(resolver):
+    context = _context(InputValue(code="M1335", value=Decimal("90"), group="MA", unit="kg"))
+    assert resolver.resolve("M1335", context, type_system="NA").unit == "m³"
+
+
+def test_budget_value_without_unit_still_needs_sicro(resolver):
+    with pytest.raises(ValueError, match="No monetary values"):
+        resolver.resolve("M1943", _context(InputValue(code="M1943", value=Decimal("1"))), type_system="NA")

@@ -161,6 +161,10 @@ class MonetaryValueResolver:
 
         if not monetary_values:
 
+            fallback = self._substitute_without_sicro(code, context, classification, type_system)
+            if fallback is not None:
+                return fallback
+
             raise ValueError(
                 "No monetary values found for input: "
                 f"{code}"
@@ -197,6 +201,10 @@ class MonetaryValueResolver:
         # ========================================================
 
         if not filtered_values:
+
+            fallback = self._substitute_without_sicro(code, context, classification, type_system)
+            if fallback is not None:
+                return fallback
 
             raise ValueError(
                 self._build_not_found_message(
@@ -244,6 +252,38 @@ class MonetaryValueResolver:
             source_file_id=selected.source_file_id,
             source_file_uf=selected.source_file_uf,
             source_file_data_base=selected.source_file_data_base,
+        )
+
+    # ============================================================
+    # SUBSTITUTO SEM PREÇO NO SICRO (COTAÇÕES)
+    # ============================================================
+
+    def _substitute_without_sicro(
+        self,
+        code: str,
+        context: CalculationContext,
+        classification: str | None,
+        type_system: str | None,
+    ) -> MonetaryValue | None:
+        """Item do SICRO trocado no orçamento (ex.: material asfáltico pelo
+        preço da ANP) que não tem preço no SICRO da UF e da data-base: vale o
+        valor do orçamento, com o grupo e a unidade que ele informa. Sem
+        grupo e unidade, não há como montar a linha (None)."""
+
+        budget_value = context.input_value(code=str(code), classification=classification)
+        if budget_value is None or not budget_value.group or not budget_value.unit:
+            return None
+        context.applied_input_values.add(str(code))
+        return MonetaryValue(
+            id=0,
+            generic_item=str(code),
+            monetary_value=budget_value.value,
+            unit=budget_value.unit,
+            classification=budget_value.classification or classification or "",
+            group=budget_value.group,
+            type_system=type_system or context.type_system or "",
+            source_file_uf=context.source_file_uf,
+            source_file_data_base=context.source_file_data_base,
         )
 
     # ============================================================

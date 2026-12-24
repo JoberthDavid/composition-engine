@@ -336,3 +336,59 @@ def test_explosion_with_structures_passes_the_overrides_to_the_repositories():
 
     assert set(explosion.resolver.repository.overrides) == {"PC-0001"}
     assert set(explosion.resolver.optimized_repository.overrides) == {"PC-0001"}
+
+
+def test_calculate_batch_devolve_cada_composicao_ou_o_erro(jwt_headers):
+    from app.api.dependencies import create_batch_calculation
+    from app.services.composition_calculation_service import BatchCalculationItem
+
+    result = Mock(
+        composition_unit_cost=Decimal("10.50"), production=Decimal("1"), equipment_cost=Decimal("0"),
+        labor_cost=Decimal("0"), execution_hourly_cost=Decimal("0"), execution_unit_cost=Decimal("0"),
+        fic_percentage=Decimal("0"), fic_cost=Decimal("0"), fit_percentage=Decimal("0.05"), fit_cost=Decimal("0"),
+        operational_unit=Decimal("0"), operational_total=Decimal("0"), materials_cost=Decimal("0"),
+        auxiliary_cost=Decimal("0"), fixed_time_cost=Decimal("0"),
+    )
+    service = Mock()
+    service.calculate_many.return_value = [
+        BatchCalculationItem("4011209", Decimal("0.05"), result=result, input_values_applied=["M001"]),
+        BatchCalculationItem("9999999", Decimal("0"), error="Composition not found: 9999999"),
+    ]
+    items = [("4011209", Decimal("0.05")), ("9999999", Decimal("0"))]
+    app.dependency_overrides[create_batch_calculation] = lambda: (service, items)
+
+    try:
+        response = client.post(
+            "/compositions/calculate-batch",
+            params={**EXPLOSION_PARAMS, "methodology": "SC"},
+            json={"items": [{"composition_code": "4011209", "fit_percentage": "0.05"}]},
+            headers=jwt_headers(["composition:calculate"]),
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    body = response.json()
+    service.calculate_many.assert_called_once_with(items)
+    assert body["results"][0]["unit_cost"] == "10.50"
+    assert body["results"][0]["input_values_applied"] == ["M001"]
+    assert body["results"][1] == {
+        "composition_id": "9999999", "fit_percentage": "0", "unit_cost": None, "costs": None,
+        "error": "Composition not found: 9999999", "input_values_applied": [], "compositions_applied": [],
+    }
+
+
+def test_calculate_batch_tira_os_repetidos():
+    from app.api.dependencies import BatchCalculationBody, create_batch_calculation
+    from app.domain.composition_operation_context import CompositionOperationContext
+    from datetime import date
+
+    context = CompositionOperationContext(
+        source_file_uf="DF", type_system="ON", methodology="SC",
+        monetary_base_date=date(2021, 10, 1), reference_base_date=date(2021, 10, 1),
+    )
+    body = BatchCalculationBody(items=[
+        {"composition_code": "A"}, {"composition_code": "A"}, {"composition_code": "A", "fit_percentage": "0.1"},
+    ])
+    _service, items = create_batch_calculation(context=context, body=body)
+    assert items == [("A", Decimal("0")), ("A", Decimal("0.1"))]

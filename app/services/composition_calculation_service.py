@@ -5,6 +5,7 @@ from app.domain.composition_calculation_result import (
 from app.repositories.monetary_value_repository import (
     MonetaryValueRepository,
 )
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from app.domain.valued_input import (
@@ -18,6 +19,18 @@ from app.services.monetary_value_resolver import MonetaryValueResolver
 
 # Quantidades e custos por unidade da composição: 6 casas.
 SIX_PLACES = Decimal("0.000001")
+
+
+@dataclass(frozen=True)
+class BatchCalculationItem:
+    """Resultado de uma composição no cálculo em lote: o cálculo ou o erro."""
+
+    composition_code: str
+    fit_percentage: Decimal
+    result: CompositionCalculationResult | None = None
+    error: str | None = None
+    input_values_applied: list[str] = field(default_factory=list)
+    compositions_applied: list[str] = field(default_factory=list)
 
 
 class CompositionCalculationService:
@@ -71,6 +84,62 @@ class CompositionCalculationService:
         return self._composition_calculator.calculate(
             composition_tree,
         )
+
+    def calculate_many(
+        self,
+        items: list[tuple[str, Decimal]],
+    ) -> list[BatchCalculationItem]:
+        """
+        Calcula várias composições do mesmo orçamento: (código, FIT).
+
+        Usa o próprio calculate() para cada uma. Como o serviço (e os
+        repositórios dele) é o mesmo, composições, estruturas e preços já
+        buscados no pricebook valem para as seguintes: cada código é
+        consultado uma vez no lote. O FIT é o de cada item, e os valores e
+        estruturas aplicados são os de cada cálculo.
+
+        Composição sem dados (ValueError, o 404 do cálculo avulso) vira o
+        erro do item; os outros erros (pricebook fora do ar) derrubam o
+        lote, como derrubariam o cálculo avulso.
+        """
+
+        context = self._calculation_context
+        repository = getattr(self._resolver, "repository", None)
+        original_fit = context.fit_percentage
+        results: list[BatchCalculationItem] = []
+
+        try:
+            for code, fit_percentage in items:
+                context.fit_percentage = fit_percentage
+                context.applied_input_values.clear()
+                if repository is not None and hasattr(repository, "applied_overrides"):
+                    repository.applied_overrides.clear()
+
+                try:
+                    result = self.calculate(composition_id=code)
+                except ValueError as exc:
+                    results.append(
+                        BatchCalculationItem(
+                            composition_code=code,
+                            fit_percentage=fit_percentage,
+                            error=str(exc),
+                        )
+                    )
+                    continue
+
+                results.append(
+                    BatchCalculationItem(
+                        composition_code=code,
+                        fit_percentage=fit_percentage,
+                        result=result,
+                        input_values_applied=self.applied_input_values(),
+                        compositions_applied=self.applied_compositions(),
+                    )
+                )
+        finally:
+            context.fit_percentage = original_fit
+
+        return results
 
     def value_inputs(
         self,

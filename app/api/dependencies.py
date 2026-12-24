@@ -138,6 +138,39 @@ class CalculationBody(BaseModel):
     compositions: list[CompositionStructureSchema] = Field(default_factory=list, max_length=200)
 
 
+class BatchItemSchema(BaseModel):
+    """Composição do cálculo em lote, com o FIT dela (fração; 0 = sem FIT)."""
+
+    composition_code: str = Field(min_length=1, max_length=20)
+    fit_percentage: Decimal = Field(default=Decimal("0"), ge=0, le=1)
+
+
+class BatchCalculationBody(CalculationBody):
+    items: list[BatchItemSchema] = Field(min_length=1, max_length=1000)
+
+
+def create_batch_calculation(
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    body: Annotated[BatchCalculationBody, Body()] = ...,
+) -> tuple[CompositionCalculationService, list[tuple[str, Decimal]]]:
+    """
+    Serviço do cálculo em lote: o mesmo do cálculo avulso (mesmo contexto,
+    valores de insumo e estruturas do orçamento) e os itens (código, FIT),
+    sem repetidos.
+    """
+
+    service = create_composition_calculation_service(context=context, body=body)
+    items = list(
+        dict.fromkeys(
+            (item.composition_code, item.fit_percentage)
+            for item in body.items
+        )
+    )
+    return service, items
+
+
 def create_composition_calculation_service(
     context: CompositionOperationContext = Depends(
         get_composition_operation_context,

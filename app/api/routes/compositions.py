@@ -3,6 +3,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.dependencies import (
+    create_batch_calculation,
     create_composition_calculation_service,
     get_composition_explosion,
     get_composition_explosion_with_structures,
@@ -10,6 +11,8 @@ from app.api.dependencies import (
 )
 from app.api.schemas import CompositionExplosionResponse
 from app.schemas.composition_calculation import (
+    BatchCalculationResponse,
+    BatchCalculationResultResponse,
     CompositionCalculationDetailResponse,
     CompositionCostSummaryResponse,
     CompositionCalculationLinesResponse,
@@ -98,6 +101,46 @@ def calculate(
         input_values_applied=service.applied_input_values(),
         compositions_applied=service.applied_compositions(),
     )
+
+@router.post(
+    "/calculate-batch",
+    response_model=BatchCalculationResponse,
+    dependencies=[
+        Depends(
+            require_scope("composition:calculate")
+        )
+    ],
+)
+def calculate_batch(
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    batch=Depends(create_batch_calculation),
+) -> BatchCalculationResponse:
+    """
+    Várias composições do mesmo orçamento numa chamada: o mesmo cálculo do
+    /calculate, com as consultas ao pricebook feitas uma vez por código no
+    lote. Composição sem dados volta com error, sem derrubar as outras.
+    """
+
+    service, items = batch
+
+    return BatchCalculationResponse(
+        reference_base_date=context.reference_base_date,
+        results=[
+            BatchCalculationResultResponse(
+                composition_id=item.composition_code,
+                fit_percentage=item.fit_percentage,
+                unit_cost=item.result.composition_unit_cost if item.result else None,
+                costs=_build_costs(item.result) if item.result else None,
+                error=item.error,
+                input_values_applied=item.input_values_applied,
+                compositions_applied=item.compositions_applied,
+            )
+            for item in service.calculate_many(items)
+        ],
+    )
+
 
 @router.post(
     "/{composition_code}/calculate-detail",

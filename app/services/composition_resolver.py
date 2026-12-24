@@ -42,6 +42,12 @@ class CompositionResolver:
         self.repository = repository
         self.optimized_repository = optimized_repository
 
+        # Filhos estruturais (AX e TF) de cada código já consultado; folhas
+        # ficam com []. Dura o que dura o resolver: uma requisição. No
+        # cálculo em lote, várias árvores da mesma requisição consultam a
+        # estrutura de cada código uma vez só.
+        self._structural_children_cache: dict[str, list[str]] = {}
+
     # ============================================================
     # RESOLUÇÃO TRADICIONAL — BASELINE
     # ============================================================
@@ -107,7 +113,7 @@ class CompositionResolver:
         # A estrutura da raiz é consultada junto com a própria raiz.
         pending_structure = self._start_structure_discovery(
             codes=[str(composition_code)],
-            structural_children_cache={},
+            structural_children_cache=self._structural_children_cache,
         )
 
         root_node = self._create_root_node(
@@ -396,7 +402,7 @@ class CompositionResolver:
         structural_children_cache: dict[
             str,
             list[str],
-        ] = {}
+        ] = self._structural_children_cache
 
         while frontier:
 

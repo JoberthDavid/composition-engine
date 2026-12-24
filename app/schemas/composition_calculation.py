@@ -114,6 +114,24 @@ class CompositionCalculationResponse(BaseModel):
     compositions_applied: list[str] = []
 
 
+class BatchCalculationResultResponse(BaseModel):
+    """Uma composição do cálculo em lote: unit_cost ou error."""
+
+    composition_id: str
+    fit_percentage: Decimal
+    unit_cost: Decimal | None = None
+    costs: CompositionCostSummaryResponse | None = None
+    # O mesmo detalhe do 404 do cálculo avulso (composição ou preço ausente).
+    error: str | None = None
+    input_values_applied: list[str] = []
+    compositions_applied: list[str] = []
+
+
+class BatchCalculationResponse(BaseModel):
+    reference_base_date: date
+    results: list[BatchCalculationResultResponse]
+
+
 class ValuedInputResponse(BaseModel):
     group: str
     code: str

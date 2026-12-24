@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from http.cookiejar import DefaultCookiePolicy
 from typing import Any
 
 import requests
@@ -27,6 +28,13 @@ def _build_session() -> requests.Session:
 
     session.mount("http://", adapter)
     session.mount("https://", adapter)
+
+    # Serve a todos os usuários: não guarda cookies.
+    session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+
+    # Chamado pelo endereço interno (http://manifold-api:8000), o manifold
+    # aceita sem redirecionar para o HTTPS público; pelo Caddy, ele sobrescreve.
+    session.headers["X-Forwarded-Proto"] = "https"
 
     return session
 

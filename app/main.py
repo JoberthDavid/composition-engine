@@ -35,10 +35,10 @@ app.add_exception_handler(
 
 app.include_router(router)
 
-# Medição de desempenho (app/perf_timing.py): PERF_ENABLED=True liga.
-# Devolve Python e chamadas de saída no cabeçalho Server-Timing, que o
-# manifold guarda. Para remover: apagar estas linhas e o arquivo.
-from app.perf_timing import ENABLED as PERF_ENABLED, PerfTimingASGIMiddleware  # noqa: E402
+# Medição de desempenho (app/perf_timing.py): mede as requisições que o
+# manifold marca (X-Perf: 1) quando a medição está ligada no admin dele; as
+# outras só passam. PERF_ENABLED=True força medir tudo. Para remover:
+# apagar estas linhas e o arquivo.
+from app.perf_timing import PerfTimingASGIMiddleware  # noqa: E402
 
-if PERF_ENABLED:
-    app.add_middleware(PerfTimingASGIMiddleware)
+app.add_middleware(PerfTimingASGIMiddleware)

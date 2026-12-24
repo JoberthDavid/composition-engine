@@ -167,3 +167,17 @@ class CompositionInputsResponse(BaseModel):
     input_values_applied: list[str] = []
     # Composições com estrutura do orçamento no lugar do SICRO (UC-13).
     compositions_applied: list[str] = []
+
+
+class BatchInputsResultResponse(BaseModel):
+    """Uma composição da valorização em lote: valuation ou error."""
+
+    composition_id: str
+    error: str | None = None
+    valuation: CompositionInputsResponse | None = None
+
+
+class BatchInputsResponse(BaseModel):
+    reference_base_date: date
+    monetary_base_date: date
+    results: list[BatchInputsResultResponse]

@@ -27,7 +27,9 @@ class BatchCalculationItem:
 
     composition_code: str
     fit_percentage: Decimal
-    result: CompositionCalculationResult | None = None
+    # CompositionCalculationResult (cálculo) ou CompositionInputsValuation
+    # (valorização dos insumos).
+    result: object | None = None
     error: str | None = None
     input_values_applied: list[str] = field(default_factory=list)
     compositions_applied: list[str] = field(default_factory=list)
@@ -103,6 +105,31 @@ class CompositionCalculationService:
         lote, como derrubariam o cálculo avulso.
         """
 
+        return self._run_batch(
+            items,
+            lambda code: self.calculate(composition_id=code),
+        )
+
+    def value_inputs_many(
+        self,
+        codes: list[str],
+    ) -> list[BatchCalculationItem]:
+        """
+        Valoriza os insumos de várias composições do mesmo orçamento, com
+        o próprio value_inputs() de cada uma; como no calculate_many(), o
+        que já veio do pricebook vale para as seguintes. result é o
+        CompositionInputsValuation da composição.
+        """
+
+        return self._run_batch(
+            [(code, self._calculation_context.fit_percentage) for code in codes],
+            lambda code: self.value_inputs(composition_id=code),
+        )
+
+    def _run_batch(self, items, compute) -> list[BatchCalculationItem]:
+        """Laço do lote: FIT e aplicados por item; ValueError vira o erro
+        do item; o FIT do contexto volta ao fim."""
+
         context = self._calculation_context
         repository = getattr(self._resolver, "repository", None)
         original_fit = context.fit_percentage
@@ -116,7 +143,7 @@ class CompositionCalculationService:
                     repository.applied_overrides.clear()
 
                 try:
-                    result = self.calculate(composition_id=code)
+                    result = compute(code)
                 except ValueError as exc:
                     results.append(
                         BatchCalculationItem(

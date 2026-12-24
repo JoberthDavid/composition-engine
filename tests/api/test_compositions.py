@@ -392,3 +392,50 @@ def test_calculate_batch_tira_os_repetidos():
     ])
     _service, items = create_batch_calculation(context=context, body=body)
     assert items == [("A", Decimal("0")), ("A", Decimal("0.1"))]
+
+
+def test_inputs_batch_devolve_a_valorizacao_de_cada_composicao(jwt_headers):
+    from app.api.dependencies import create_batch_valuation
+    from app.domain.valued_input import CompositionInputsValuation, ValuedInput
+    from app.services.composition_calculation_service import BatchCalculationItem
+
+    valuation = CompositionInputsValuation(
+        composition_code="4011209",
+        unit_cost=Decimal("10"),
+        inputs_cost=Decimal("9"),
+        fic_cost=Decimal("0.5"),
+        fit_cost=Decimal("0"),
+        unallocated_cost=Decimal("1"),
+        inputs=(
+            ValuedInput(
+                group="MA", code="M001", description="Areia", unit="m3", quantity=Decimal("1"),
+                unit_price=Decimal("9"), productive_quantity=None, unproductive_quantity=None,
+                productive_price=None, unproductive_price=None, total_cost=Decimal("9"),
+            ),
+        ),
+    )
+    service = Mock()
+    service.value_inputs_many.return_value = [
+        BatchCalculationItem("4011209", Decimal("0"), result=valuation, input_values_applied=["M001"]),
+        BatchCalculationItem("9999999", Decimal("0"), error="Composition not found: 9999999"),
+    ]
+    app.dependency_overrides[create_batch_valuation] = lambda: (service, ["4011209", "9999999"])
+
+    try:
+        response = client.post(
+            "/compositions/inputs-batch",
+            params={**EXPLOSION_PARAMS, "methodology": "SC"},
+            json={"codes": ["4011209", "9999999"]},
+            headers=jwt_headers(["composition:calculate"]),
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    body = response.json()
+    first = body["results"][0]
+    assert first["composition_id"] == "4011209" and first["error"] is None
+    assert first["valuation"]["unit_cost"] == "10"
+    assert first["valuation"]["inputs"][0]["code"] == "M001"
+    assert first["valuation"]["input_values_applied"] == ["M001"]
+    assert body["results"][1] == {"composition_id": "9999999", "error": "Composition not found: 9999999", "valuation": None}

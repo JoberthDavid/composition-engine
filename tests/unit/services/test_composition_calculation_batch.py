@@ -105,3 +105,24 @@ def test_segunda_arvore_do_mesmo_resolver_nao_consulta_o_que_ja_veio():
     assert sorted(child.composition.code for child in first.root.children) == ["B", "C"]
     assert [child.composition.code for child in second.root.children] == ["D"]
     assert len(api_client.calls) == calls_after_first
+
+
+def test_valorizacao_em_lote_usa_value_inputs_de_cada_composicao():
+    service, context, _resolver, _calculator = make_service()
+    calls = []
+
+    def value_inputs(composition_id):
+        calls.append(composition_id)
+        if composition_id == "X":
+            raise ValueError("Composition not found: X")
+        context.applied_input_values.add(f"I-{composition_id}")
+        return Mock(composition_code=composition_id)
+
+    service.value_inputs = value_inputs
+    results = service.value_inputs_many(["A", "X", "B"])
+
+    assert calls == ["A", "X", "B"]
+    assert [item.composition_code for item in results] == ["A", "X", "B"]
+    assert results[1].error == "Composition not found: X"
+    assert results[0].input_values_applied == ["I-A"]
+    assert results[2].input_values_applied == ["I-B"]

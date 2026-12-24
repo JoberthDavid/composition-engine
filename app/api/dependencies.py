@@ -171,6 +171,24 @@ def create_batch_calculation(
     return service, items
 
 
+class BatchValuationBody(CalculationBody):
+    codes: list[str] = Field(min_length=1, max_length=1000)
+
+
+def create_batch_valuation(
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    body: Annotated[BatchValuationBody, Body()] = ...,
+) -> tuple[CompositionCalculationService, list[str]]:
+    """Serviço da valorização em lote (o mesmo do /inputs) e os códigos,
+    sem repetidos."""
+
+    service = create_composition_calculation_service(context=context, body=body)
+    codes = list(dict.fromkeys(code for code in body.codes if code))
+    return service, codes
+
+
 def create_composition_calculation_service(
     context: CompositionOperationContext = Depends(
         get_composition_operation_context,

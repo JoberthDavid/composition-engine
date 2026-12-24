@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.dependencies import (
     create_batch_calculation,
+    create_batch_valuation,
     create_composition_calculation_service,
     get_composition_explosion,
     get_composition_explosion_with_structures,
@@ -13,6 +14,8 @@ from app.api.schemas import CompositionExplosionResponse
 from app.schemas.composition_calculation import (
     BatchCalculationResponse,
     BatchCalculationResultResponse,
+    BatchInputsResponse,
+    BatchInputsResultResponse,
     CompositionCalculationDetailResponse,
     CompositionCostSummaryResponse,
     CompositionCalculationLinesResponse,
@@ -251,6 +254,23 @@ def value_inputs(
         composition_id=composition_code,
     )
 
+    return _inputs_response(
+        result,
+        context,
+        input_values_applied=service.applied_input_values(),
+        compositions_applied=service.applied_compositions(),
+    )
+
+
+def _inputs_response(
+    result,
+    context: CompositionOperationContext,
+    *,
+    input_values_applied: list[str],
+    compositions_applied: list[str],
+) -> CompositionInputsResponse:
+    """Resposta da valorização dos insumos (avulsa e em lote)."""
+
     return CompositionInputsResponse(
         composition_id=result.composition_code,
         reference_base_date=context.reference_base_date,
@@ -276,8 +296,54 @@ def value_inputs(
             )
             for item in result.inputs
         ],
-        input_values_applied=service.applied_input_values(),
-        compositions_applied=service.applied_compositions(),
+        input_values_applied=input_values_applied,
+        compositions_applied=compositions_applied,
+    )
+
+
+@router.post(
+    "/inputs-batch",
+    response_model=BatchInputsResponse,
+    dependencies=[
+        Depends(
+            require_scope("composition:calculate")
+        )
+    ],
+)
+def value_inputs_batch(
+    context: CompositionOperationContext = Depends(
+        get_composition_operation_context,
+    ),
+    batch=Depends(create_batch_valuation),
+) -> BatchInputsResponse:
+    """
+    Insumos valorizados de várias composições do mesmo orçamento numa
+    chamada: o mesmo /inputs de cada uma, com as consultas ao pricebook
+    feitas uma vez por código no lote. Sem dados: error no item.
+    """
+
+    service, codes = batch
+
+    return BatchInputsResponse(
+        reference_base_date=context.reference_base_date,
+        monetary_base_date=context.monetary_base_date,
+        results=[
+            BatchInputsResultResponse(
+                composition_id=item.composition_code,
+                error=item.error,
+                valuation=(
+                    _inputs_response(
+                        item.result,
+                        context,
+                        input_values_applied=item.input_values_applied,
+                        compositions_applied=item.compositions_applied,
+                    )
+                    if item.result is not None
+                    else None
+                ),
+            )
+            for item in service.value_inputs_many(codes)
+        ],
     )
 
 

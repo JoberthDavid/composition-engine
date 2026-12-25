@@ -168,7 +168,9 @@ def test_lote_com_resolver_real_nao_volta_a_api_depois_da_pre_carga():
     results = service.calculate_many([("A", Decimal("0")), ("B", Decimal("0")), ("C", Decimal("0"))])
 
     assert [item.result.composition_unit_cost for item in results] == [Decimal("1")] * 3
-    assert len(api_client.calls) == 9
+    # A, B e C juntos no primeiro nível; D no segundo: duas rodadas de três
+    # consultas para as três árvores, e nada depois.
+    assert len(api_client.calls) == 6
     # Preços: uma carga com os insumos de todas as árvores, antes do laço.
     first_load = prices.load_cache.call_args_list[0].kwargs
     assert set(first_load["codes_by_group"]) == {"EQ", "MO", "MA"}

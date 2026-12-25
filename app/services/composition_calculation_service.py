@@ -5,6 +5,7 @@ from app.domain.composition_calculation_result import (
 from app.repositories.monetary_value_repository import (
     MonetaryValueRepository,
 )
+import logging
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -16,6 +17,8 @@ from app.services.composition_calculator import CompositionCalculator
 from app.services.composition_resolver import CompositionResolver
 from app.services.input_aggregator import InputAggregator
 from app.services.monetary_value_resolver import MonetaryValueResolver
+
+logger = logging.getLogger(__name__)
 
 # Quantidades e custos por unidade da composição: 6 casas.
 SIX_PLACES = Decimal("0.000001")
@@ -129,6 +132,8 @@ class CompositionCalculationService:
     def _run_batch(self, items, compute) -> list[BatchCalculationItem]:
         """Laço do lote: FIT e aplicados por item; ValueError vira o erro
         do item; o FIT do contexto volta ao fim."""
+
+        self._prefetch_batch(list(dict.fromkeys(code for code, _fit in items)))
 
         context = self._calculation_context
         repository = getattr(self._resolver, "repository", None)
@@ -302,9 +307,15 @@ class CompositionCalculationService:
             )
         )
 
-        codes_by_group = (
+        self._load_prices(
             composition_tree.monetary_item_codes_by_group
         )
+
+        return composition_tree
+
+    def _load_prices(self, codes_by_group: dict[str, set[str]]) -> None:
+        """Preços dos insumos no contexto do cálculo (só os que faltam no
+        cache do repositório)."""
 
         self._monetary_value_repository.load_cache(
             codes_by_group=codes_by_group,
@@ -319,4 +330,30 @@ class CompositionCalculationService:
             ),
         )
 
-        return composition_tree
+    def _prefetch_batch(self, codes: list[str]) -> None:
+        """
+        Antes do laço do lote: as árvores de todas as composições, nível a
+        nível, e os preços de todos os insumos delas, de uma vez. Sem isso
+        o lote também funciona (cada árvore busca o que faltar); por isso
+        uma falha aqui só fica no log.
+        """
+
+        prefetch = getattr(self._resolver, "prefetch_trees", None)
+        repository = getattr(self._resolver, "repository", None)
+        if prefetch is None or repository is None:
+            return
+
+        try:
+            seen = prefetch(codes)
+            codes_by_group: dict[str, set[str]] = {"EQ": set(), "MO": set(), "MA": set()}
+            for composition in repository.get_by_codes(seen):
+                for composition_input in composition.inputs:
+                    if composition_input.is_equipment():
+                        codes_by_group["EQ"].add(composition_input.code)
+                    elif composition_input.is_workman():
+                        codes_by_group["MO"].add(composition_input.code)
+                    elif composition_input.is_material():
+                        codes_by_group["MA"].add(composition_input.code)
+            self._load_prices(codes_by_group)
+        except Exception:  # noqa: BLE001 - o laço busca o que faltar
+            logger.warning("Pré-carga do lote falhou; cada composição busca o que faltar.", exc_info=True)

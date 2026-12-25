@@ -126,3 +126,49 @@ def test_valorizacao_em_lote_usa_value_inputs_de_cada_composicao():
     assert results[1].error == "Composition not found: X"
     assert results[0].input_values_applied == ["I-A"]
     assert results[2].input_values_applied == ["I-B"]
+
+
+def test_pre_carga_busca_todas_as_arvores_nivel_a_nivel():
+    api_client = CountingApiClient()
+    resolver = CompositionResolver(
+        repository=CompositionRepository(api_client=api_client),
+        optimized_repository=OptimizedCompositionRepository(api_client=api_client),
+    )
+
+    seen = resolver.prefetch_trees(["A", "C"])
+
+    # A e C na raiz; B no nível 1; D no nível 2: três rodadas de três consultas.
+    assert seen == ["A", "C", "B", "D"]
+    assert len(api_client.calls) == 9
+    assert ("composicoes", ("A", "C")) in api_client.calls
+
+    resolver.resolve_tree_optimized("A")
+    resolver.resolve_tree_optimized("C")
+    assert len(api_client.calls) == 9  # as árvores saem dos caches
+
+
+def test_lote_com_resolver_real_nao_volta_a_api_depois_da_pre_carga():
+    api_client = CountingApiClient()
+    resolver = CompositionResolver(
+        repository=CompositionRepository(api_client=api_client),
+        optimized_repository=OptimizedCompositionRepository(api_client=api_client),
+    )
+    prices = Mock()
+    calculator = Mock()
+    calculator.calculate.return_value = Mock(composition_unit_cost=Decimal("1"))
+    service = CompositionCalculationService(
+        resolver=resolver,
+        monetary_value_repository=prices,
+        composition_calculator=calculator,
+        calculation_context=CalculationContext(
+            source_file_uf="DF", source_file_data_base=date(2021, 10, 1), type_system="ON",
+        ),
+    )
+
+    results = service.calculate_many([("A", Decimal("0")), ("B", Decimal("0")), ("C", Decimal("0"))])
+
+    assert [item.result.composition_unit_cost for item in results] == [Decimal("1")] * 3
+    assert len(api_client.calls) == 9
+    # Preços: uma carga com os insumos de todas as árvores, antes do laço.
+    first_load = prices.load_cache.call_args_list[0].kwargs
+    assert set(first_load["codes_by_group"]) == {"EQ", "MO", "MA"}

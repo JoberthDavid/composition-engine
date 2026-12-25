@@ -129,6 +129,53 @@ class CompositionResolver:
             root=root_node,
         )
 
+    def prefetch_trees(
+        self,
+        composition_codes: list[str],
+    ) -> list[str]:
+        """
+        Carrega de uma vez, nível a nível, as composições e a estrutura de
+        várias árvores (cálculo em lote): em cada nível saem juntas as
+        composições, as atividades e os transportes de todos os códigos.
+        Só enche os caches do resolver e do repositório; cada
+        resolve_tree_optimized() continua montando a sua árvore, agora sem
+        ir à API. Devolve os códigos de composição vistos.
+        """
+
+        if self.optimized_repository is None:
+            return []
+
+        seen: set[str] = set()
+        ordered: list[str] = []
+        frontier = list(dict.fromkeys(str(code) for code in composition_codes if str(code)))
+
+        while frontier:
+            seen.update(frontier)
+            ordered.extend(frontier)
+
+            pending_structure = self._start_structure_discovery(
+                codes=frontier,
+                structural_children_cache=self._structural_children_cache,
+            )
+            collect_compositions = self.repository.prefetch_by_codes(frontier)
+
+            self._finish_structure_discovery(
+                pending_structure,
+                self._structural_children_cache,
+            )
+            collect_compositions()
+
+            frontier = list(
+                dict.fromkeys(
+                    child
+                    for code in frontier
+                    for child in self._structural_children_cache.get(code, [])
+                    if child not in seen
+                )
+            )
+
+        return ordered
+
     # ============================================================
     # CRIAÇÃO DA RAIZ
     # ============================================================

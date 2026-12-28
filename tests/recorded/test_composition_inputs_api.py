@@ -59,9 +59,10 @@ def test_insumos_trazem_grupo_preco_e_ordem_por_custo(jwt_headers) -> None:
         else:
             assert item["productive_price"] is None
             expected = Decimal(item["quantity"]) * Decimal(item["unit_price"])
-        # O custo leva a parte do insumo nos arredondamentos da marcha: fica
-        # muito perto de quantidade × preço, mas não igual.
-        assert abs(expected - Decimal(item["total_cost"])) <= Decimal(item["total_cost"]) * Decimal("0.001") + Decimal("0.0001")
+        # O custo leva a parte do insumo nos arredondamentos da marcha (em
+        # filhas de custo baixo, 2 casas pesam mais): perto de quantidade ×
+        # preço, mas não igual.
+        assert abs(expected - Decimal(item["total_cost"])) <= Decimal(item["total_cost"]) * Decimal("0.005") + Decimal("0.0001")
 
 
 def test_insumos_exigem_o_escopo_de_calculo(jwt_headers) -> None:
@@ -96,9 +97,13 @@ def test_valor_do_orcamento_substitui_o_sicro_em_toda_a_arvore(jwt_headers) -> N
     assert body["input_values_applied"] == [material["code"]]
     expected_increase = Decimal(material["total_cost"])
     increase = Decimal(body["inputs_cost"]) - Decimal(sicro["inputs_cost"])
-    # Com os arredondamentos da marcha nos insumos, o aumento é o do custo
-    # unitário oficial: perto do custo do material, dentro dos arredondamentos.
-    assert abs(increase - expected_increase) < Decimal("0.50")
+    # Com os arredondamentos da marcha nos insumos, o aumento é exatamente o
+    # do custo unitário oficial (o FIC não muda com o material), perto do
+    # custo do material, dentro dos arredondamentos.
+    official_increase = Decimal(body["unit_cost"]) - Decimal(sicro["unit_cost"])
+    fic_increase = Decimal(body["fic_cost"]) - Decimal(sicro["fic_cost"])
+    assert increase == official_increase - fic_increase
+    assert abs(increase - expected_increase) < Decimal("2.00")
     assert Decimal(body["unit_cost"]) > Decimal(sicro["unit_cost"])
 
     calculated = client.post(

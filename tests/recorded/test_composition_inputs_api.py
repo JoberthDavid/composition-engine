@@ -180,3 +180,27 @@ def test_estrutura_do_orcamento_invalida_e_recusada(jwt_headers) -> None:
         json={"compositions": [structure]},
     )
     assert response.status_code == 422
+
+
+def test_insumo_substituido_recebe_o_custo_no_codigo_da_composicao(jwt_headers) -> None:
+    """Insumo trocado (Cotações): as linhas do cálculo vêm com o código do
+    substituto, mas o custo fica no insumo da composição, não em zero."""
+
+    sicro = _inputs(jwt_headers)
+    material = next(item for item in sicro["inputs"] if item["group"] == "MA")
+    client = TestClient(app)
+    response = client.post(
+        "/compositions/0919013/inputs",
+        headers=jwt_headers(["composition:calculate"]),
+        params=PARAMS,
+        json={"input_values": [{
+            "code": material["code"], "value": "1.00",
+            "substitute_code": "COT-1", "substitute_description": "Cotado",
+        }]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    changed = next(item for item in body["inputs"] if item["code"] == material["code"])
+    expected = Decimal(changed["quantity"]) * Decimal(changed["unit_price"])
+    assert Decimal(changed["total_cost"]) > 0
+    assert abs(Decimal(changed["total_cost"]) - expected) <= expected * Decimal("0.02") + Decimal("0.0001")

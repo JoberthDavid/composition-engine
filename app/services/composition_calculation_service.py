@@ -174,6 +174,48 @@ class CompositionCalculationService:
 
         return results
 
+    @staticmethod
+    def _allocated_totals(allocation, aggregated, resolver, context) -> dict[str, Decimal]:
+        """Custo atribuído a cada insumo pelo código da composição.
+
+        As linhas do cálculo trazem o código exibido, que é o do substituto
+        quando o orçamento trocou o insumo (Cotações); os insumos agregados
+        trazem o código da composição. Liga um ao outro pelo context.display;
+        se mais de um insumo vira o mesmo substituto, divide pelo custo
+        exato (quantidade × preço) de cada um.
+        """
+
+        def exact(item) -> Decimal:
+            if item.is_equipment():
+                return (
+                    item.productive_quantity
+                    * resolver.resolve(code=item.code, context=context, classification="PR").monetary_value
+                    + item.unproductive_quantity
+                    * resolver.resolve(code=item.code, context=context, classification="IM").monetary_value
+                )
+            return item.quantity * resolver.resolve(
+                code=item.code,
+                context=context,
+                **({"group": "MA", "type_system": "NA"} if item.is_material() else {}),
+            ).monetary_value
+
+        by_share: dict[str, list] = {}
+        for item in aggregated:
+            shown = str(context.display(str(item.code), item.description or "")[0])
+            by_share.setdefault(shown, []).append(item)
+
+        totals: dict[str, Decimal] = {}
+        for shown, items in by_share.items():
+            share = allocation.shares.get(shown, Decimal("0"))
+            if len(items) == 1:
+                totals[items[0].code] = share
+                continue
+            weights = [exact(item) for item in items]
+            base = sum(weights, Decimal("0"))
+            for item, weight in zip(items, weights):
+                totals[item.code] = share * weight / base if base else share / len(items)
+        return totals
+
     def value_inputs(
         self,
         composition_id: str,
@@ -210,7 +252,10 @@ class CompositionCalculationService:
 
         inputs: list[ValuedInput] = []
 
-        for item in InputAggregator().aggregate(composition_tree):
+        aggregated = InputAggregator().aggregate(composition_tree)
+        totals = self._allocated_totals(allocation, aggregated, resolver, context)
+
+        for item in aggregated:
 
             if item.is_equipment():
                 productive_price = resolver.resolve(
@@ -223,7 +268,7 @@ class CompositionCalculationService:
                     context=context,
                     classification="IM",
                 ).monetary_value
-                total = allocation.shares.get(item.code, Decimal("0"))
+                total = totals.get(item.code, Decimal("0"))
                 inputs.append(
                     ValuedInput(
                         group=item.group,
@@ -268,7 +313,7 @@ class CompositionCalculationService:
                     unproductive_quantity=None,
                     productive_price=None,
                     unproductive_price=None,
-                    total_cost=allocation.shares.get(item.code, Decimal("0")).quantize(SIX_PLACES),
+                    total_cost=totals.get(item.code, Decimal("0")).quantize(SIX_PLACES),
                 )
             )
 

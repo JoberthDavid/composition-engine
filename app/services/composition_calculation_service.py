@@ -6,13 +6,14 @@ from app.repositories.monetary_value_repository import (
     MonetaryValueRepository,
 )
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from app.domain.valued_input import (
     CompositionInputsValuation,
     ValuedInput,
 )
+from app.services.abc_inputs_allocation import allocate_inputs
 from app.services.composition_calculator import CompositionCalculator
 from app.services.composition_resolver import CompositionResolver
 from app.services.input_aggregator import InputAggregator
@@ -193,23 +194,14 @@ class CompositionCalculationService:
         )
         result = calculated[-1][1]
 
-        # FIC de cada ocorrência, por unidade da raiz: incide sobre o
-        # custo de execução e não pertence a nenhum insumo.
-        fic_cost = sum(
-            (
-                node_result.fic_cost * node.accumulated_quantity
-                for node, node_result in calculated
-            ),
-            Decimal("0"),
-        ).quantize(SIX_PLACES)
+        # Curvas ABC: custo de cada insumo com os arredondamentos do SICRO
+        # atribuídos nível a nível (insumos + FIC + FIT = custo unitário).
+        allocation = allocate_inputs(calculated)
 
-        fit_cost = sum(
-            (
-                node_result.fit_cost * node.accumulated_quantity
-                for node, node_result in calculated
-            ),
-            Decimal("0"),
-        ).quantize(SIX_PLACES)
+        # FIC e FIT incidem sobre o custo de execução e não pertencem a
+        # nenhum insumo.
+        fic_cost = allocation.fic_cost.quantize(SIX_PLACES)
+        fit_cost = allocation.fit_cost.quantize(SIX_PLACES)
 
         resolver = MonetaryValueResolver(
             repository=self._monetary_value_repository,
@@ -231,10 +223,7 @@ class CompositionCalculationService:
                     context=context,
                     classification="IM",
                 ).monetary_value
-                total = (
-                    item.productive_quantity * productive_price
-                    + item.unproductive_quantity * unproductive_price
-                )
+                total = allocation.shares.get(item.code, Decimal("0"))
                 inputs.append(
                     ValuedInput(
                         group=item.group,
@@ -279,11 +268,22 @@ class CompositionCalculationService:
                     unproductive_quantity=None,
                     productive_price=None,
                     unproductive_price=None,
-                    total_cost=(item.quantity * price).quantize(SIX_PLACES),
+                    total_cost=allocation.shares.get(item.code, Decimal("0")).quantize(SIX_PLACES),
                 )
             )
 
         inputs.sort(key=lambda item: (-item.total_cost, item.group, item.code))
+
+        # Sobra das 6 casas no insumo de maior custo: a soma fecha exata.
+        expected = (
+            result.composition_unit_cost
+            - fic_cost
+            - fit_cost
+            - allocation.unallocated_cost.quantize(SIX_PLACES)
+        )
+        leftover = expected - sum((item.total_cost for item in inputs), Decimal("0"))
+        if inputs and leftover and inputs[0].total_cost > 0:
+            inputs[0] = replace(inputs[0], total_cost=inputs[0].total_cost + leftover)
 
         inputs_cost = sum(
             (item.total_cost for item in inputs),

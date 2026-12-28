@@ -34,12 +34,12 @@ def test_insumos_valorizados_somam_o_custo_unitario(jwt_headers) -> None:
     assert Decimal(body["inputs_cost"]) == total
 
     # A raiz não tem FIC, mas a filha 4805751 tem (1,1111 por unidade dela).
-    # O resto é arredondamento da marcha (linhas em 4 casas e custo das
-    # filhas em 2 casas, multiplicados pela quantidade acumulada).
-    assert body["fic_cost"] == "102.879363"
+    assert abs(Decimal(body["fic_cost"]) - Decimal("102.879363")) <= Decimal("0.000002")
     assert Decimal(body["unit_cost"]) - total == Decimal(body["unallocated_cost"])
-    rounding = Decimal(body["unallocated_cost"]) - Decimal(body["fic_cost"])
-    assert abs(rounding) < Decimal("0.50")
+    # Curvas ABC: os arredondamentos da marcha (linhas em 4 casas e custo
+    # das filhas em 2 casas) ficam nos insumos de cada nível; o não alocado
+    # é só o FIC (e o FIT).
+    assert Decimal(body["unallocated_cost"]) == Decimal(body["fic_cost"]) + Decimal(body["fit_cost"])
 
 
 def test_insumos_trazem_grupo_preco_e_ordem_por_custo(jwt_headers) -> None:
@@ -59,8 +59,9 @@ def test_insumos_trazem_grupo_preco_e_ordem_por_custo(jwt_headers) -> None:
         else:
             assert item["productive_price"] is None
             expected = Decimal(item["quantity"]) * Decimal(item["unit_price"])
-        # As quantidades vêm com 6 casas; o custo, da quantidade sem arredondar.
-        assert abs(expected - Decimal(item["total_cost"])) <= Decimal(item["total_cost"]) * Decimal("0.00001") + Decimal("0.000002")
+        # O custo leva a parte do insumo nos arredondamentos da marcha: fica
+        # muito perto de quantidade × preço, mas não igual.
+        assert abs(expected - Decimal(item["total_cost"])) <= Decimal(item["total_cost"]) * Decimal("0.001") + Decimal("0.0001")
 
 
 def test_insumos_exigem_o_escopo_de_calculo(jwt_headers) -> None:
@@ -95,7 +96,9 @@ def test_valor_do_orcamento_substitui_o_sicro_em_toda_a_arvore(jwt_headers) -> N
     assert body["input_values_applied"] == [material["code"]]
     expected_increase = Decimal(material["total_cost"])
     increase = Decimal(body["inputs_cost"]) - Decimal(sicro["inputs_cost"])
-    assert abs(increase - expected_increase) < Decimal("0.01")
+    # Com os arredondamentos da marcha nos insumos, o aumento é o do custo
+    # unitário oficial: perto do custo do material, dentro dos arredondamentos.
+    assert abs(increase - expected_increase) < Decimal("0.50")
     assert Decimal(body["unit_cost"]) > Decimal(sicro["unit_cost"])
 
     calculated = client.post(
